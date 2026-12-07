@@ -43,10 +43,10 @@ half4 main(float2 pixel) {
   float2 outward=uv/max(d,.001);
   float shutter=.5*abs(dot(blur,outward))/r;
   // A soft rim is visible at rest. Directional shutter blur widens it during a flick.
-  float feather=clamp(r*.107,2.7,9.9)/r;
+  float feather=clamp(r*.094,2.4,8.7)/r;
   float edge=sqrt(feather*feather+shutter*shutter);
   float core=1.0-smoothstep(1.0-edge,1.0+edge,d);
-  float scatter=1.0-smoothstep(.72-edge,1.28+edge,d);
+  float scatter=1.0-smoothstep(.755-edge,1.245+edge,d);
   float coverage=mix(core,scatter,.30);
 
   float2 light=float2(-.20*cos(roll)+.29*sin(roll),-.29*cos(roll)-.20*sin(roll));
