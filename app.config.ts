@@ -28,7 +28,7 @@ const config: ExpoConfig = {
   slug: 'here-mobile',
   version: '0.1.0',
   orientation: 'portrait',
-  userInterfaceStyle: 'light',
+  userInterfaceStyle: 'dark',
   // Template icon until the final store icon is supplied.
   icon: './assets/icon.png',
   scheme: production ? 'here' : `here-${variant === 'development' ? 'dev' : 'preview'}`,
@@ -36,6 +36,8 @@ const config: ExpoConfig = {
     bundleIdentifier: identifier,
     supportsTablet: false,
     infoPlist: {
+      NSMicrophoneUsageDescription: 'Here와 음성으로 대화할 때 마이크를 사용해요.',
+      UIBackgroundModes: ['audio'],
       // SDK 58's template declares @objc(SceneDelegate), so the runtime name
       // has no Swift module prefix. Keep this until the template is corrected.
       UIApplicationSceneManifest: {
@@ -52,15 +54,21 @@ const config: ExpoConfig = {
   android: { package: identifier },
   plugins: [
     'expo-router',
+    'expo-secure-store',
+    'expo-font',
+    ['expo-sqlite', { useSQLCipher: true }],
+    ['expo-build-properties', { ios: { deploymentTarget: '17.0' } }],
     ['expo-splash-screen', {
-      backgroundColor: '#F7F5EF',
-      image: './assets/cat.png',
-      imageWidth: 180,
+      backgroundColor: '#121212',
     }],
   ],
   experiments: { typedRoutes: true },
   // App config is public. Never put provider keys or server secrets in extra.
-  extra: { appVariant: variant, apiBaseUrl: apiBaseUrl.replace(/\/+$/, '') },
+  extra: {
+    appVariant: variant, apiBaseUrl: apiBaseUrl.replace(/\/+$/, ''),
+    supabaseUrl: process.env.HERE_SUPABASE_URL ?? '',
+    supabaseKey: process.env.HERE_SUPABASE_PUBLISHABLE_KEY ?? '',
+  },
 };
 
 export default config;

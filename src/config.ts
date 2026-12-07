@@ -8,4 +8,6 @@ if (typeof extra?.apiBaseUrl !== 'string' || typeof extra?.appVariant !== 'strin
 export const appConfig = Object.freeze({
   apiBaseUrl: extra.apiBaseUrl,
   variant: extra.appVariant,
+  supabaseUrl: String(extra.supabaseUrl ?? ''),
+  supabaseKey: String(extra.supabaseKey ?? ''),
 });
