@@ -1,0 +1,10 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { DatabaseSync } from 'node:sqlite';
+import { VoiceSqlStore, type SqlDatabase } from '../src/features/voice/core/sql-store.ts';
+import type { Batch } from '../src/features/voice/core/types.ts';
+function database(){const db=new DatabaseSync(':memory:');const adapter:SqlDatabase={execAsync:async sql=>{db.exec(sql);},runAsync:async(sql,...params)=>db.prepare(sql).run(...params),getFirstAsync:async<T>(sql:string,...params:(string|number|null)[])=>db.prepare(sql).get(...params) as T??null};return{db,store:new VoiceSqlStore(adapter)};}
+const batch=(id:string,content='오늘 즐거웠어',at=Date.now()):Batch=>({id,messages:[{id:`msg-${id}`,role:'user',content,at}]});
+test('immutable batches survive retries with same ids; changed payload cannot overwrite',async()=>{const {store,db}=database();await store.initialize();const a=batch('a');await store.append(a);await store.append(a);await assert.rejects(store.append({...a,messages:[{...a.messages[0],content:'changed'}]}));assert.deepEqual(await store.first(),a);await store.acknowledge('missing');assert.deepEqual(await store.first(),a);await store.acknowledge('a');assert.equal(await store.first(),null);db.close();});
+test('pending call fence cannot be replaced or cleared by another call id',async()=>{const {store,db}=database();await store.initialize();await store.setPending({id:'a',uncertain:true});await assert.rejects(store.setPending({id:'b',uncertain:false}));await store.clearPending('b');assert.deepEqual(await store.pending(),{id:'a',uncertain:true});await store.setPending({id:'a',uncertain:false});assert.deepEqual(await store.pending(),{id:'a',uncertain:false});db.close();});
+test('account database isolation and retention pruning',async()=>{const a=database(),b=database();await a.store.initialize();await b.store.initialize();await a.store.append(batch('old','expired',Date.now()-31*86400_000));await a.store.append(batch('new'));assert.equal((await a.store.first())?.id,'new');assert.equal(await b.store.first(),null);a.db.close();b.db.close();});

@@ -8,8 +8,8 @@ This is an Expo/React Native mobile application. Prioritize mobile-first pattern
 - Keep the existing web server and API contracts. Provider API keys stay on the server. `app.config.ts` and its `extra` values are public.
 - Start from the development environment. Do not change the deployed app, production database, or submit a store build as part of local setup.
 - `ios/` and `android/` are generated and ignored. Local simulator builds are supported with `npm run ios`; EAS is for subsequent shared builds and distribution.
-- The voice-test UI follows Libraries.dev Voice: dark neutral surfaces, restrained typography and the official SwiftUI VoiceGlowKit renderer. Cat artwork has been removed. The official React Native port is not available; the local Expo module bridges SwiftUI on iOS only. Keep the vendored MIT notice and pinned upstream revision. `assets/icon.png` is still the Expo template icon and must be replaced before store submission.
-- Read `docs/voice-test.md` before changing the native voice engine. This is an integration build, not a claim that all architecture contracts or device QA are complete. Never label transport audio statistics as proof that a word was heard.
+- The voice-test UI follows Libraries.dev Voice: dark neutral surfaces, restrained typography and a shared React Native/Skia adaptation of VoiceGlow. Cat artwork has been removed. The official React Native port is not used; shared TypeScript owns conversation behavior and visualization. Local Swift/Kotlin adapters own only OS audio, lifecycle and migration. Keep the vendored MIT notice and pinned upstream revision. `assets/icon.png` is still the Expo template icon and must be replaced before store submission.
+- Read `docs/voice-test.md` before changing the shared voice runtime. This is an integration build, not a claim that all architecture contracts or device QA are complete. Never label transport audio statistics as proof that a word was heard.
 
 ## Expo has changed — do not trust your training data
 

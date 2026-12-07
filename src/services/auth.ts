@@ -1,3 +1,4 @@
+import './auth-crypto';
 import { AppState } from 'react-native';
 import { createClient } from '@supabase/supabase-js';
 import { getRandomBytesAsync } from 'expo-crypto';
@@ -35,7 +36,7 @@ const storage = {
 };
 
 export const auth = appConfig.supabaseUrl && appConfig.supabaseKey ? createClient(appConfig.supabaseUrl, appConfig.supabaseKey, {
-  auth: { storage, autoRefreshToken: true, persistSession: true, detectSessionInUrl: false },
+  auth: { flowType: 'pkce', storage, autoRefreshToken: true, persistSession: true, detectSessionInUrl: false },
 }) : null;
 
 AppState.addEventListener('change', state => {

@@ -1,14 +1,14 @@
 # Here 모바일
 
-Expo SDK 58 / React Native 기반 iOS 음성 테스트 앱. Android는 후속 단계다.
+Expo SDK 58 / React Native 기반 iOS·Android 공통 음성 앱. iOS부터 실제 대화를 검증한다.
 웹과 서버는 별도 [here-ur/here](https://github.com/here-ur/here) 저장소에 유지한다.
 
 ## 현재 구현
 
 - Libraries.dev Voice 기준으로 교체한 어두운 화면, 로그인·동의 시트, 마이크·종료 조작
-- 공식 SwiftUI VoiceGlowKit을 로컬 Expo 모듈로 연결한 음성 시각화
-- 기존 Here 계정의 비밀번호 로그인, SQLCipher 인증 저장소와 Keychain 키
-- 네이티브 WebRTC 및 기존 개발 서버의 동의·사용량·맥락·delegation API 연결
+- Voice 디자인을 Skia로 이식한 공통 음성 시각화
+- 기존 Here 이메일·카카오 로그인, PKCE S256, SQLCipher와 SecureStore
+- react-native-webrtc와 공통 TypeScript 통화·맥락·delegation 런타임
 - 사용자 발언의 암호화 저장 대기열, 동일 ID 저장 재시도, 미확정 종료 복구
 
 고양이 이미지와 기존 splash 디자인을 제거했다. 서버의 성격·말투 프롬프트는 변경하지 않았다.
@@ -34,11 +34,16 @@ JS만 바꿀 때는 `npm start`, 네이티브 코드·의존성·앱 설정을 �
 
 ## 플랫폼과 라이브러리
 
-[Voice](https://libraries.dev/voice)의 React Native 배포판은 아직 준비 중이다.
-현재 앱은 공식 **SwiftUI VoiceGlowKit(iOS 17+)**을 `modules/here-voice`에서 연결한다.
-공식 소스·MIT 라이선스·고정 커밋은 [NOTICE](modules/here-voice/NOTICE.md)에 있다.
-라이브러리는 시각화만 담당한다. WebRTC·통화 생명주기·기록 처리는 별도 구현이다.
-Android 음성 엔진과 시각화 어댑터는 아직 없으며 현재 검증 대상은 iOS뿐이다.
+[Voice](https://libraries.dev/voice)의 공식 React Native 배포판을 사용한 것은 아니다.
+원본 MIT 디자인을 React Native/Skia 공통 렌더러로 이식했다.
+[원본 고지](src/features/voice/glow/vendor/NOTICE.md)에 출처와 변경 범위를 기록한다.
+화면·통화 정책·맥락·저장·시각화는 iOS/Android가 같은 코드를 사용한다.
+Swift/Kotlin은 OS 오디오·잠금·중단·background execution만 맡는다.
+Android foreground service도 포함하지만 실제 기기 QA는 별도다.
+
+카카오 로그인에는 개발 Supabase Redirect URLs에 `here-dev://auth/callback`을 등록한다.
+preview/production은 해당 scheme의 정확한 콜백 주소를 별도로 등록한다.
+Android 로컬 실행은 JDK 17과 Android SDK를 설치한 뒤 `npm run android`를 사용한다.
 
 ## 환경
 
@@ -68,7 +73,8 @@ SDK 업그레이드 시 이 보정이 계속 필요한지 확인한다.
 npm run check
 npm run doctor
 npm run export:ios
-npm run test:native  # macOS / Swift: 암호화 대기열의 실제 파일 저장·복구 검사
+npm run export:android
+npm test  # 공통 런타임·대화 경쟁·저장 정책
 ```
 
 JS 번들 성공은 네이티브 컴파일·음성 왕복 성공을 뜻하지 않는다.

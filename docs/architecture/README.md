@@ -5,12 +5,18 @@
 모바일 기준 `3c5cdbe`, 웹/서버 코드 기준 `here-ur/here@e89ecdf`.
 서버 코드 확인 결과이며 실제 배포 환경의 설정·DB 적용 여부를 증명하지 않는다.
 
+## 현재 구현 결정
+
+2026-12-07: iOS 전용 엔진 설계를 대체한다. 통화·대화·기록 정책은 공통 TypeScript,
+시각화는 Skia, 미디어는 react-native-webrtc를 사용한다. 네이티브는 OS 기능만 맡는다.
+다른 문서의 Native ConversationRuntime 소유권 설명보다 이 결정과 [현재 구현](../voice-test.md)이 우선한다.
+
 ## 범위와 결정
 
 - 독립된 Expo/React Native 앱으로 iOS부터 개발한다. Android는 공통 도메인과 API 계층을 재사용한다.
 - 웹과 서버는 별도 `here-ur/here` 저장소에 유지한다. 기존 웹 API의 동작을 바꾸는 대신 필요한 계약을 추가한다.
 - 사용자 확정: **음성 대화 중 다른 앱으로 이동하면 유지하고, 화면을 잠그면 종료한다.** 잠금 해제 시 자동 재시작하지 않는다.
-- 사용자 확정: **성격 기준과 말투는 유지하고 고양이 디자인 컨셉은 폐기한다.** 화면은 Libraries.dev Voice 톤과 공식 SwiftUI 시각화를 사용하며 대화 정체성·음색·화면 표현을 분리한다.
+- 사용자 확정: **성격 기준과 말투는 유지하고 고양이 디자인 컨셉은 폐기한다.** 화면은 Libraries.dev Voice 톤과 공통 Skia 시각화를 사용하며 대화 정체성·음색·화면 표현을 분리한다.
 - 위 음성 동작은 사용자가 관찰한 Tolan 동작을 기준으로 한 요구사항이다. Tolan 내부 구현은 확인하지 않았다.
 - 아래 재시도·저장·인터럽트 처리는 구현을 위한 제안이다. 기존 사용량·회원·동의 정책은 변경하지 않는다.
 
@@ -23,7 +29,7 @@ flowchart TD
   UI --> Voice[VoiceCoordinator]
   Chat --> API[인증 API 클라이언트]
   Chat --> Local[암호화 로컬 저장소와 Outbox]
-  Voice --> Engine[네이티브 VoiceEngine]
+  Voice --> Engine[공통 TypeScript VoiceRuntime]
   Engine --> Server[Here 서버]
   API --> Server
   Auth --> Vault[인증 저장소]
@@ -39,7 +45,7 @@ flowchart TD
 | --- | --- | --- |
 | 로그인·토큰·계정 전환 | 앱에 하나인 AuthCoordinator | [인증과 세션](auth-session.md) |
 | 글 요청·기록·저장 재시도 | 계정별 ConversationCoordinator | [대화 기록](conversation-persistence.md) |
-| 통화 시작·앱 전환·잠금·종료 | 계정별 VoiceCoordinator와 네이티브 VoiceEngine | [음성 생명주기](voice-lifecycle.md) |
+| 통화 시작·앱 전환·잠금·종료 | 계정별 공통 VoiceRuntime과 OS 어댑터 | [음성 생명주기](voice-lifecycle.md) |
 
 음성 동반자 경험 검토에서 발견한 누락과 보완 설계는 [음성 대화 런타임 검토](companion-runtime.md)에 정리했다.
 발화 단위 무효화·재생 기록·맥락 버전·캐릭터 표현은 세 흐름을 가로지르는 공통 계약이다.
@@ -59,7 +65,7 @@ src/features/conversation/     # 요청 상태, 기록 병합, Outbox
 src/features/voice/            # VoiceCoordinator, 화면용 상태
 src/services/api/              # 인증 요청, 오류 분류, 계약 타입
 src/services/storage/          # 인증 vault, 계정 DB, 보존 기간
-src/platform/voice/            # iOS/Android VoiceEngine 인터페이스
+src/platform/voice/            # iOS/Android OS 오디오 인터페이스
 modules/here-voice/             # 필요 시 로컬 Expo 네이티브 모듈
 plugins/                       # 네이티브 설정용 config plugin
 ```
@@ -74,7 +80,7 @@ plugins/                       # 네이티브 설정용 config plugin
 | 글 생성 재시도 | 기록 ID 중복 저장은 방지하지만 모델 재호출은 가능 | 요청 ID별 생성 작업·결과 조회 |
 | 글 저장 확인 | `/api/chat` 성공이어도 기록 저장 실패 가능 | 응답 생성과 기록 저장 상태 분리 |
 | 음성 종료 확인 | `/api/live/status.closed`에 종료 요청도 포함 | 종료 요청과 공급자 종료 확인을 별도 필드로 제공 |
-| 백그라운드 대화 | 웹 JS가 delegation·context 요청 처리 | 네이티브 이벤트·요청 처리와 통화 전용 인증 |
+| 백그라운드 대화 | 웹 JS가 delegation·context 요청 처리 | 공통 scheduler의 배경 실행 검증과 통화 전용 인증 |
 | 잠금 감지 | 모바일 구현 없음 | 공개 API 기반 실기기 검증; 요구 동작을 보장하지 못하면 출시 차단 |
 
 새 계약의 경로·필드명은 제안이며 현재 사용할 수 있는 API가 아니다.

@@ -51,11 +51,13 @@ const config: ExpoConfig = {
       },
     },
   },
-  android: { package: identifier },
+  android: { package: identifier, allowBackup: false, blockedPermissions: ['android.permission.CAMERA', 'android.permission.SYSTEM_ALERT_WINDOW'] },
   plugins: [
     'expo-router',
     'expo-secure-store',
     'expo-font',
+    'expo-web-browser',
+    ['@config-plugins/react-native-webrtc', {microphonePermission: 'Here와 음성으로 대화할 때 마이크를 사용해요.'}],
     ['expo-sqlite', { useSQLCipher: true }],
     ['expo-build-properties', { ios: { deploymentTarget: '17.0' } }],
     ['expo-splash-screen', {

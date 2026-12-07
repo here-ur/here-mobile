@@ -1,10 +1,11 @@
 {
   "platforms": [
-    "apple"
+    "apple", "android"
   ],
   "apple": {
     "modules": [
-      "HereVoiceModule"
+      "HereVoiceHostModule"
     ]
-  }
+  },
+  "android": {"modules": ["expo.modules.herevoice.HereVoiceHostModule"]}
 }

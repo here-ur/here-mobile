@@ -56,7 +56,7 @@ stateDiagram-v2
 ```
 
 - VoiceCoordinator: 계정 수명에 종속된 단일 통화 관리자. 화면은 명령과 스냅샷만 교환한다.
-- Native ConversationRuntime: MediaEngine(WebRTC·오디오), TurnCoordinator(발화·응답 revision), CallApiClient(배경 요청), AccountStore(영속화)를 직렬로 조정한다. 외부 VoiceEngine 인터페이스는 얇게 유지한다.
+- Shared ConversationRuntime: 공통 TypeScript가 WebRTC transport, 발화 revision, API, SQLCipher outbox를 조정한다. Swift/Kotlin은 OS 오디오·잠금·중단·pulse·deadline만 소유한다.
 - 서버: 회원·동의·동시 통화 잠금·실제 시작·사용량·최종 종료를 소유한다.
 - `listening/thinking/speaking/muted`는 통화의 활동 상태다. lifecycle 상태와 별도로 관리한다.
 
@@ -116,7 +116,7 @@ OS 강제 종료에서는 callback 실행을 보장하지 않는다. 서버의 �
 
 현재 웹은 `src/lib/live.ts`의 JS가 delegation 이벤트를 받고 `/api/live/delegate` 및 `/api/live/context`를 호출한다.
 오디오만 유지하고 이 경로가 멈추면 다음 답변이 나오지 않을 수 있다.
-따라서 Native VoiceEngine은 해당 이벤트 처리·요청·응답 전달·최종 transcript 저장까지 수행하도록 설계한다.
+따라서 공통 TypeScript 런타임이 네이티브 audio/service pulse를 받아 이벤트·요청·응답·저장을 이어 간다. 실제 iOS/Android background 실행에서 이 경로가 유지되는지 검증하며, 보장되지 않으면 서버 런타임으로 이전한다.
 기존 서버 watcher가 이 모든 이벤트를 받는다고 가정하지 않는다.
 
 제안하는 서버 확장:
