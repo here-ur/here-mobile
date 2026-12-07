@@ -24,7 +24,8 @@ export function HomeObject() {
   const [foreground, setForeground] = useState(AppState.currentState === 'active');
   const [size, setSize] = useState({ width: 1, height: 1 });
   const reduced = useReducedMotion();
-  const radius = Math.max(1, Math.min(108, size.width * .27, size.height * .28));
+  // Measured from the user's mirrored Tolan home: body diameter / screen width = .324.
+  const radius = Math.max(1, Math.min(size.width * .162, size.height * .28));
   const bounds = { ...size, radius };
   const x = useSharedValue(0), y = useSharedValue(0), scale = useSharedValue(1);
   const sx = useSharedValue(0), sy = useSharedValue(0);
@@ -32,12 +33,18 @@ export function HomeObject() {
   const vx = useSharedValue(0), vy = useSharedValue(0), previous = useSharedValue({ x: 0, y: 0 });
   const blur = useSharedValue({ x: 0, y: 0 });
   const touch = useSharedValue<Touch | null>(null);
+  const idleWeight = useSharedValue(1);
+  const idle = useDerivedValue(() => reduced ? { x: 0, y: 0 } : {
+    x: Math.sin(time.get() * .83) * 3.5 * idleWeight.get(),
+    y: Math.sin(time.get() * 1.13) * 6 * idleWeight.get(),
+  });
   const reset = useCallback(() => {
     touch.set(null);
+    cancelAnimation(idleWeight); idleWeight.set(1);
     for (const value of [x, y, sx, sy, held, pulse, vx, vy]) { cancelAnimation(value); value.set(0); }
     cancelAnimation(scale); scale.set(1);
     previous.set({ x: 0, y: 0 }); blur.set({ x: 0, y: 0 });
-  }, [blur, held, previous, pulse, scale, sx, sy, touch, vx, vy, x, y]);
+  }, [blur, held, idleWeight, previous, pulse, scale, sx, sy, touch, vx, vy, x, y]);
   useEffect(() => {
     const sub = AppState.addEventListener('change', state => setForeground(state === 'active'));
     return () => sub.remove();
@@ -66,7 +73,7 @@ export function HomeObject() {
     return () => frame.setActive(false);
   }, [focused, foreground, frame, reduced]);
   const uniforms = useDerivedValue(() => {
-    const pose = fitPose({ x: x.get(), y: y.get(), scale: scale.get() }, bounds);
+    const pose = fitPose({ x: x.get() + idle.get().x, y: y.get() + idle.get().y, scale: scale.get() }, bounds);
     return { size: [size.width, size.height], offset: [pose.x, pose.y], radius, scale: pose.scale,
       stretch: [sx.get(), sy.get()], time: time.get(),
       held: held.get(), pulse: pulse.get(), reduced: reduced ? 1 : 0,
@@ -96,6 +103,7 @@ export function HomeObject() {
     if (!current) return;
     touch.set(null);
     held.set(withTiming(0, { duration: 140 }));
+    idleWeight.set(withTiming(1, { duration: 900 }));
     const fresh = Date.now() - current.lastAt < 80 && !cancelled;
     x.set(reduced ? 0 : withSpring(0, { ...spring, velocity: fresh ? current.vx * .65 : 0 }));
     y.set(reduced ? 0 : withSpring(0, { ...spring, velocity: fresh ? current.vy * .65 : 0 }));
@@ -109,11 +117,15 @@ export function HomeObject() {
       'worklet';
       if (touch.get()) { move(event); return; }
       const p = event.changedTouches[0];
-      if (!p || Math.hypot(p.x - size.width / 2 - x.get(), p.y - size.height / 2 - y.get()) > radius * scale.get() * 1.16) {
+      if (!p || Math.hypot(p.x - size.width / 2 - x.get() - idle.get().x, p.y - size.height / 2 - y.get() - idle.get().y) > radius * scale.get() * 1.16) {
         GestureStateManager.fail(event.handlerTag); return;
       }
       for (const value of [x, y, scale]) cancelAnimation(value);
-      const pose = fitPose({ x: x.get(), y: y.get(), scale: scale.get() }, bounds);
+      const pose = fitPose({ x: x.get() + idle.get().x, y: y.get() + idle.get().y, scale: scale.get() }, bounds);
+      // Capture the visible floating position before suspending idle motion.
+      // The first drag sample starts exactly where the user touched the circle.
+      cancelAnimation(idleWeight); idleWeight.set(0);
+      x.set(pose.x); y.set(pose.y);
       const now = Date.now();
       touch.set({ grip: grip(points(event), pose), pose, moved: false, pinched: event.numberOfTouches > 1, at: now, lastAt: now, vx: 0, vy: 0 });
       held.set(withTiming(1, { duration: 90 }));

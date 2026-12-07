@@ -9,7 +9,7 @@ export function clamp(value: number, min: number, max: number) {
 }
 export function fitPose(pose: Pose, bounds: Bounds): Pose {
   'worklet';
-  const maxScale = Math.max(.7, Math.min(1.65, (bounds.width - 32) / (bounds.radius * 2), (bounds.height - 32) / (bounds.radius * 2)));
+  const maxScale = Math.max(.7, Math.min(2.8, (bounds.width - 32) / (bounds.radius * 2), (bounds.height - 32) / (bounds.radius * 2)));
   const scale = clamp(pose.scale, .7, maxScale);
   const edge = bounds.radius * scale + 16;
   const limitX = Math.max(0, bounds.width / 2 - edge);

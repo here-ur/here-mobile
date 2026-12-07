@@ -12,7 +12,7 @@ uniform float reduced;
 uniform float2 blur;
 
 float4 circle(float2 pixel) {
-  float breath=reduced>.5 ? 0.0 : sin(time*1.35)*.006;
+  float breath=reduced>.5 ? 0.0 : sin(time*1.35)*.012;
   float r=radius*scale*(1.0+breath+.025*pulse);
   float2 uv=(pixel-size*.5-offset)/r;
   uv/=float2(1.0+stretch.x,1.0+stretch.y);

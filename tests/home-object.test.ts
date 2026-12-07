@@ -13,12 +13,12 @@ const point = (identifier: number, pageX: number, pageY = 300) => ({ identifier,
 test('home object remains reachable during extreme drag and pinch on small screens', () => {
   for (const width of [280, 320, 393, 768]) {
     for (const height of [160, 300, 530]) {
-      const radius = Math.min(108, width * .27, height * .28);
+      const radius = Math.min(width * .162, height * .28);
       for (const scale of [.01, 1, 100]) {
         const pose = fitPose({ x: 10000, y: -10000, scale }, { width, height, radius });
         assert.ok(Math.abs(pose.x) + radius * pose.scale <= width / 2 - 15.99);
         assert.ok(Math.abs(pose.y) + radius * pose.scale <= height / 2 - 15.99);
-        assert.ok(pose.scale >= .7 && pose.scale <= 1.65);
+        assert.ok(pose.scale >= .7 && pose.scale <= 2.8);
       }
     }
   }
