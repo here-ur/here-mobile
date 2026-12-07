@@ -5,7 +5,7 @@ import { Canvas, Rect, Shader, Skia } from '@shopify/react-native-skia';
 import { GestureDetector, GestureStateManager, useManualGesture, type GestureTouchEvent } from 'react-native-gesture-handler';
 import { cancelAnimation, useDerivedValue, useFrameCallback, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import { clamp, fitPose, grip, moveGrip, type Grip, type Pose } from './interaction';
-import { advanceMotion, contactFalloff, elasticPull, hitsBody, releaseImpulse, restingMotion, rubberBand } from './elasticity';
+import { advanceMotion, contactFalloff, elasticPull, hitsBody, isRestingAt, placementIdleMs, releaseImpulse, restingMotion, rubberBand } from './elasticity';
 import { objectShader } from './shader';
 
 const material = (() => {
@@ -30,7 +30,9 @@ export function HomeObject() {
   const motion = useSharedValue(restingMotion);
   const scale = useSharedValue(1);
   const contact = useSharedValue({ x: 0, y: 0 });
-  const returning = useSharedValue(false);
+  const landing = useSharedValue<{x: number; y: number} | null>(null);
+  const settledAt = useSharedValue<number | null>(null);
+  const grabbedAt = useSharedValue({x: 0, y: 0});
   const held = useSharedValue(0), pulse = useSharedValue(0);
   const touch = useSharedValue<Touch | null>(null);
   const idleWeight = useSharedValue(1);
@@ -40,12 +42,12 @@ export function HomeObject() {
   });
   const reset = useCallback(() => {
     touch.set(null);
-    returning.set(false);
+    landing.set(null); settledAt.set(null);
     cancelAnimation(idleWeight); idleWeight.set(1);
     for (const value of [held, pulse]) { cancelAnimation(value); value.set(0); }
     motion.set(restingMotion);
     cancelAnimation(scale); scale.set(1);
-  }, [held, idleWeight, motion, pulse, returning, scale, touch]);
+  }, [held, idleWeight, motion, pulse, landing, settledAt, scale, touch]);
   useEffect(() => {
     const sub = AppState.addEventListener('change', state => setForeground(state === 'active'));
     return () => sub.remove();
@@ -53,24 +55,22 @@ export function HomeObject() {
   useEffect(() => { if (!focused || !foreground) reset(); }, [focused, foreground, reset]);
   useEffect(() => reset(), [size.width, size.height, reset]);
 
-  function returnHome() {
-    'worklet';
-    held.set(withTiming(0, { duration: 110 }));
-    idleWeight.set(withTiming(1, { duration: 900 }));
-    if (reduced) motion.set(restingMotion);
-  }
-  // Touch samples, inertia, deformation and shutter blur all stay on the UI runtime.
-  // No React renders, JS responders or restarted timing animations during dragging.
   const frame = useFrameCallback(info => {
     const current = touch.get();
-    if (current?.moved && !returning.get() && Date.now() - current.lastAt >= 850) {
-      returning.set(true);
-      returnHome();
+    let rest = landing.get();
+    const m = motion.get();
+    if (!current && rest && isRestingAt(m, rest)) {
+      const since = settledAt.get();
+      if (since === null) settledAt.set(info.timestamp);
+      else if (info.timestamp - since >= placementIdleMs) {
+        rest = null;
+        landing.set(null); settledAt.set(null);
+        if (reduced) motion.set(restingMotion);
+      }
     }
     if (reduced) return;
     const dt = clamp((info.timeSincePreviousFrame ?? 0) / 1000, 0, .1);
-    const target = current && !returning.get() ? current.pose : null;
-    motion.set(advanceMotion(motion.get(), target, held.get(), contact.get(), radius * scale.get(), dt));
+    motion.set(advanceMotion(m, current?.pose ?? null, held.get(), contact.get(), radius * scale.get(), dt, rest, grabbedAt.get()));
   }, false);
   useEffect(() => {
     frame.setActive(focused && foreground);
@@ -114,13 +114,6 @@ export function HomeObject() {
     'worklet';
     const current = touch.get();
     if (!current || !event.allTouches.length) return;
-    if (returning.get()) {
-      const pose = catchPose();
-      held.set(withTiming(1, { duration: 90 }));
-      returning.set(false);
-      touch.set({ ...current, velocity: {x: 0, y: 0}, pose, grip: grip(points(event), pose), lastAt: Date.now() });
-      return;
-    }
     const next = moveGrip(current.grip, points(event), current.pose, bounds);
     const now = Date.now();
     const dt = Math.max(1, now - current.lastAt) / 1000;
@@ -140,12 +133,21 @@ export function HomeObject() {
     const current = touch.get();
     if (!current) return;
     touch.set(null);
-    if (returning.get()) { returning.set(false); return; }
-    if (!reduced && !cancelled && current.moved && !current.pinched) {
-      const m = motion.get();
-      motion.set({...m, remainingImpulse: releaseImpulse(current.velocity, m, Date.now() - current.lastAt)});
-    }
-    returnHome();
+    const age = Date.now() - current.lastAt;
+    const glide = !reduced && !cancelled && current.moved && !current.pinched;
+    const lead = glide ? .05 * Math.exp(-age / 45) : 0;
+    const rest = fitPose({
+      x: current.pose.x + clamp(current.velocity.x * lead, -36, 36),
+      y: current.pose.y + clamp(current.velocity.y * lead, -36, 36),
+      scale: current.pose.scale,
+    }, bounds);
+    landing.set({x: rest.x, y: rest.y});
+    settledAt.set(null);
+    const m = motion.get();
+    if (reduced) motion.set({...restingMotion, x: rest.x, y: rest.y});
+    else if (glide) motion.set({...m, remainingImpulse: releaseImpulse(current.velocity, m, age)});
+    held.set(withTiming(0, {duration: 110}));
+    idleWeight.set(withTiming(1, {duration: 900}));
     if (!cancelled && !current.moved && !current.pinched && Date.now() - current.at < 450) react();
   }
   const gesture = useManualGesture({
@@ -164,6 +166,7 @@ export function HomeObject() {
       contact.set(withTiming({x: clamp(dx, -1, 1), y: clamp(dy, -1, 1)}, {duration: reduced ? 0 : 70}));
       cancelAnimation(scale);
       const pose = catchPose();
+      landing.set(null); settledAt.set(null); grabbedAt.set({x: pose.x, y: pose.y});
       const now = Date.now();
       touch.set({ velocity: {x: 0, y: 0}, grip: grip(points(event), pose), pose, moved: false, pinched: event.numberOfTouches > 1, at: now, lastAt: now });
       held.set(withTiming(1, { duration: 90 }));

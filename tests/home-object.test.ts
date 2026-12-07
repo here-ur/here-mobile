@@ -108,3 +108,16 @@ test('edge resistance keeps moving beyond the nominal boundary without a hard st
   assert.equal(rubberBand(-130, 100), -rubberBand(130, 100));
   assert.equal(rubberBand(90, 0), 0);
 });
+
+test('a ball at an off-center placement stays there until its landing target is cleared', async () => {
+  const { advanceMotion, isRestingAt, restingMotion } = await import('../src/features/shell/object/elasticity.ts');
+  const rest = {x: 88, y: -94}, contact = {x: .5, y: -.4};
+  let m = {...restingMotion, ...rest, vx: 160, vy: -100};
+  for (let frame = 0; frame < 120; frame++) m = advanceMotion(m, null, 0, contact, 65, 1 / 60, rest);
+  assert.ok(isRestingAt(m, rest));
+  for (let frame = 0; frame < 240; frame++) m = advanceMotion(m, rest, 1, contact, 65, 1 / 60, null, rest);
+  assert.ok(isRestingAt(m, rest));
+  assert.ok(Math.hypot(m.body.x - m.x, m.body.y - m.y) < .01);
+  for (let frame = 0; frame < 150; frame++) m = advanceMotion(m, null, 0, contact, 65, 1 / 60);
+  assert.ok(isRestingAt(m, {x: 0, y: 0}));
+});

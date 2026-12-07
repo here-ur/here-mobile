@@ -17,11 +17,13 @@ export function springStep(position: number, velocity: number, target: number,
   };
 }
 
-export function advanceBody(body: typeof restingBody, x: number, y: number, held: number, seconds: number) {
+const origin = {x: 0, y: 0};
+
+export function advanceBody(body: typeof restingBody, x: number, y: number, held: number, seconds: number, grabbedAt = origin) {
   'worklet';
-  const fraction = 1 - .21 * held;
-  const horizontal = springStep(body.x, body.vx, x * fraction, 13, .68, seconds);
-  const vertical = springStep(body.y, body.vy, y * fraction, 13, .68, seconds);
+  const lag = .21 * held;
+  const horizontal = springStep(body.x, body.vx, x - (x - grabbedAt.x) * lag, 13, .68, seconds);
+  const vertical = springStep(body.y, body.vy, y - (y - grabbedAt.y) * lag, 13, .68, seconds);
   return { x: horizontal.position, y: vertical.position, vx: horizontal.velocity, vy: vertical.velocity };
 }
 
@@ -67,14 +69,15 @@ export function rubberBand(position: number, limit: number) {
 export const restingMotion = { ...restingBody, remainingImpulse: {x: 0, y: 0}, body: restingBody, roll: {position: 0, velocity: 0}, time: 0 };
 
 export function advanceMotion(previous: typeof restingMotion, target: Vector | null,
-  held: number, contact: Vector, radius: number, elapsed: number) {
+  held: number, contact: Vector, radius: number, elapsed: number, landing: Vector | null = null, grabbedAt = origin) {
   'worklet';
   // A moving hand loads the spring. Releasing removes that load, preserving
   // the center, deformation and velocity even when the user grabs it again.
   const steps = Math.max(1, Math.ceil(elapsed * 120));
   const dt = elapsed / steps;
-  const frequency = target ? 46 : 9.2;
-  const damping = target ? .88 : .56;
+  const destination = target ?? landing ?? origin;
+  const frequency = target ? 46 : landing ? 13 : 6.8;
+  const damping = target ? .88 : landing ? .85 : .71;
   let {x, y, vx, vy, body, roll, remainingImpulse} = previous;
   const impulseFraction = -Math.expm1(-dt / .032);
   for (let i = 0; i < steps; i++) {
@@ -82,11 +85,11 @@ export function advanceMotion(previous: typeof restingMotion, target: Vector | n
     // Spreading it over a short interval keeps the hand-off continuous.
     const dx = remainingImpulse.x * impulseFraction, dy = remainingImpulse.y * impulseFraction;
     remainingImpulse = {x: remainingImpulse.x - dx, y: remainingImpulse.y - dy};
-    const horizontal = springStep(x, vx + dx, target?.x ?? 0, frequency, damping, dt);
-    const vertical = springStep(y, vy + dy, target?.y ?? 0, frequency, damping, dt);
+    const horizontal = springStep(x, vx + dx, destination.x, frequency, damping, dt);
+    const vertical = springStep(y, vy + dy, destination.y, frequency, damping, dt);
     x = horizontal.position; y = vertical.position;
     vx = horizontal.velocity; vy = vertical.velocity;
-    body = advanceBody(body, x, y, held, dt);
+    body = advanceBody(body, x, y, held, dt, grabbedAt);
     const torque = (contact.x * vy - contact.y * vx) / radius;
     roll = springStep(roll.position, roll.velocity, Math.max(-.52, Math.min(.52, torque * .12)), 13, .65, dt);
   }
@@ -100,4 +103,11 @@ export function releaseImpulse(finger: Vector, motion: typeof restingMotion, age
     x: weight * Math.max(-900, Math.min(900, finger.x - motion.vx)),
     y: weight * Math.max(-900, Math.min(900, finger.y - motion.vy)),
   };
+}
+
+// Start the quiet period only after the release momentum has settled.
+export const placementIdleMs = 3000;
+export function isRestingAt(motion: typeof restingMotion, landing: Vector) {
+  'worklet';
+  return Math.hypot(motion.vx, motion.vy) < 5 && Math.hypot(motion.x - landing.x, motion.y - landing.y) < 1;
 }
