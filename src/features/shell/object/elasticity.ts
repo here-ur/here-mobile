@@ -6,7 +6,7 @@ export function advanceBody(body: typeof restingBody, x: number, y: number, held
   'worklet';
   const { vx, vy } = body;
   let speedX = vx, speedY = vy, bodyX = body.x, bodyY = body.y;
-  const targetFraction = 1 - .46 * held;
+  const targetFraction = 1 - .30 * held;
   const steps = Math.max(1, Math.ceil(seconds * 120));
   const dt = seconds / steps;
   for (let i = 0; i < steps; i++) {
@@ -26,6 +26,9 @@ export function elasticPull(x: number, y: number, body: typeof restingBody, radi
   return { x: dx * gain, y: dy * gain };
 }
 
+// A broad contact patch distributes the pull over the neighboring surface.
+export const contactFalloff = .6;
+
 type Vector = { x: number; y: number };
 
 // Inverse of a localized shear: slices near the contact move farther than
@@ -38,7 +41,7 @@ export function hitsBody(dx: number, dy: number, pull: Vector, contact: Vector) 
   const along = dx * ax + dy * ay + strain;
   const across = dy * ax - dx * ay;
   const side = across - (contact.y * ax - contact.x * ay) * .8;
-  const extension = strain * Math.exp(-side * side * 3.1);
+  const extension = strain * Math.exp(-side * side * contactFalloff);
   const halfChord = Math.sqrt(Math.max(0, 1.16 ** 2 - across ** 2));
   return Math.abs(across) <= 1.16 && along >= -halfChord && along <= halfChord + extension * (.58 + .42 * halfChord);
 }

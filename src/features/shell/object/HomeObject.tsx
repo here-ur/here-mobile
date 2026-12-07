@@ -5,7 +5,7 @@ import { Canvas, Fill, Shader, Skia } from '@shopify/react-native-skia';
 import { GestureDetector, GestureStateManager, useManualGesture, type GestureTouchEvent } from 'react-native-gesture-handler';
 import { cancelAnimation, useDerivedValue, useFrameCallback, useReducedMotion, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { clamp, fitPose, grip, moveGrip, type Grip, type Pose } from './interaction';
-import { advanceBody, elasticPull, hitsBody, restingBody } from './elasticity';
+import { advanceBody, contactFalloff, elasticPull, hitsBody, restingBody } from './elasticity';
 import { objectShader } from './shader';
 
 const material = (() => {
@@ -92,7 +92,7 @@ export function HomeObject() {
     const pose = fitPose({ x: x.get() + idle.get().x, y: y.get() + idle.get().y, scale: scale.get() }, bounds);
     const pull = reduced ? { x: 0, y: 0 } : elasticPull(x.get(), y.get(), body.get(), radius * pose.scale);
     return { size: [size.width, size.height], offset: [pose.x, pose.y], radius, scale: pose.scale,
-      pull: [pull.x, pull.y], contact: [contact.get().x, contact.get().y], time: time.get(),
+      pull: [pull.x, pull.y], contactFalloff, contact: [contact.get().x, contact.get().y], time: time.get(),
       held: held.get(), pulse: pulse.get(), reduced: reduced ? 1 : 0,
       blur: reduced ? [0, 0] : [blur.get().x, blur.get().y] };
   });

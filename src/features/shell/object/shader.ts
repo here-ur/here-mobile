@@ -6,6 +6,7 @@ uniform float radius;
 uniform float scale;
 uniform float2 pull;
 uniform float2 contact;
+uniform float contactFalloff;
 uniform float time;
 uniform float held;
 uniform float pulse;
@@ -22,7 +23,7 @@ float4 circle(float2 pixel) {
     float2 normal=float2(-axis.y,axis.x);
     float across=dot(uv,normal);
     float side=across-dot(contact,normal)*.8;
-    float extension=strain*exp(-3.1*side*side);
+    float extension=strain*exp(-contactFalloff*side*side);
     // Displace the touched strip most at the leading rim. Solve the monotone
     // warp analytically so the pinch stays rounded even during a fast flick.
     float along=dot(uv,axis)+strain;
