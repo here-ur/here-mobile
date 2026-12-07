@@ -114,11 +114,11 @@ test('an impact reverses only the normal speed and redirects the landing inside 
 });
 
 test('a faster throw from the same spot reaches the wall and rebounds farther', async () => {
-  const {advanceMotion, restingMotion, throwTarget} = await import('../src/features/shell/object/elasticity.ts');
+  const {advanceMotion, restingMotion, projectLanding} = await import('../src/features/shell/object/elasticity.ts');
   const limits = {x: 132, y: 170};
   function settle(speed: number) {
     let m = {...restingMotion, x: 78, vx: speed};
-    let landing = {x: throwTarget(m.x, speed, limits.x), y: 0};
+    let landing = projectLanding(m, {x: speed, y: 0}, 1);
     let hit = false;
     for (let i = 0; i < 240; i++) {
       m = advanceMotion(m, null, 0, origin, 65, 1/120, landing, origin, limits);
@@ -159,4 +159,26 @@ test('a ball at an off-center placement stays there until its landing target is 
   assert.ok(Math.hypot(m.body.x - m.x, m.body.y - m.y) < .01);
   for (let frame = 0; frame < 150; frame++) m = advanceMotion(m, null, 0, contact, 65, 1 / 60);
   assert.ok(isRestingAt(m, {x: 0, y: 0}));
+});
+
+test('a flick keeps coasting as speed falls, a gentle placement has little runout', async () => {
+  const {advanceMotion, restingMotion, projectLanding} = await import('../src/features/shell/object/elasticity.ts');
+  const velocity = {x: 380, y: 190};
+  const destination = projectLanding(origin, velocity, 1);
+  const gentle = projectLanding(origin, {x: 25, y: 0}, 1);
+  assert.ok(gentle.x < 1);
+  assert.deepEqual(projectLanding(origin, velocity, 0), {x: 0, y: 0});
+
+  function sample(hz: number) {
+    let m = {...restingMotion, vx: velocity.x, vy: velocity.y};
+    for (let i = 0; i < hz; i++) {
+      const next = advanceMotion(m, null, 0, origin, 65, 1/hz, destination);
+      assert.ok(next.x > m.x && next.vx > 0 && next.vx < m.vx);
+      m = next;
+    }
+    assert.ok(m.vx > 10 && m.x < destination.x);
+    return m;
+  }
+  const low = sample(30), high = sample(120);
+  assert.ok(Math.abs(low.x - high.x) < 1e-6 && Math.abs(low.vx - high.vx) < 1e-6);
 });

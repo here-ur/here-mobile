@@ -5,7 +5,7 @@ import { Canvas, Rect, Shader, Skia } from '@shopify/react-native-skia';
 import { GestureDetector, GestureStateManager, useManualGesture, type GestureTouchEvent } from 'react-native-gesture-handler';
 import { cancelAnimation, useDerivedValue, useFrameCallback, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import { clamp, fitPose, grip, moveGrip, type Grip, type Pose } from './interaction';
-import { advanceMotion, contactFalloff, elasticPull, hitsBody, isRestingAt, placementIdleMs, releaseImpulse, restingMotion, throwTarget } from './elasticity';
+import { advanceMotion, contactFalloff, elasticPull, hitsBody, isRestingAt, placementIdleMs, releaseImpulse, restingMotion, projectLanding } from './elasticity';
 import { objectShader } from './shader';
 
 const material = (() => {
@@ -144,13 +144,8 @@ export function HomeObject() {
     const age = Date.now() - current.lastAt;
     const glide = !reduced && !cancelled && current.moved && !current.pinched;
     const freshness = glide ? Math.exp(-age / 45) : 0;
-    const r = radius * current.pose.scale;
-    const projected = {
-      x: throwTarget(current.pose.x, current.velocity.x * freshness, size.width / 2 - r),
-      y: throwTarget(current.pose.y, current.velocity.y * freshness, size.height / 2 - r),
-      scale: current.pose.scale,
-    };
-    const rest = reduced ? fitPose(projected, bounds) : projected;
+    const projected = projectLanding(current.pose, current.velocity, freshness);
+    const rest = reduced ? fitPose({...projected, scale: current.pose.scale}, bounds) : projected;
     settledAt.set(null);
     const m = motion.get();
     if (reduced) motion.set({...restingMotion, x: rest.x, y: rest.y, landing: rest});

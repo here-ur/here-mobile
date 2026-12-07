@@ -57,13 +57,30 @@ export function hitsBody(dx: number, dy: number, pull: Vector, contact: Vector) 
 
 const openSpace = {x: Infinity, y: Infinity};
 
+// On release, velocity decays by the same proportion per second on every display.
+const coastRate = 2.8;
+const handoffRate = 18;
+function coastStep(position: number, velocity: number, destination: number, dt: number) {
+  'worklet';
+  // The fast term absorbs any gap between finger and body at lift-off. After a
+  // rebound the landing equals position + velocity / coastRate, so only the
+  // slow exponential remains and the ball glides without overshooting.
+  const gap = position - destination;
+  const fast = -(velocity + coastRate * gap) / (handoffRate - coastRate);
+  const handoff = fast * Math.exp(-handoffRate * dt);
+  const coast = (gap - fast) * Math.exp(-coastRate * dt);
+  return {position: destination + handoff + coast, velocity: -handoffRate * handoff - coastRate * coast};
+}
+
 function stepAgainstWall(position: number, velocity: number, destination: number, limit: number,
-  radius: number, squash: number, pending: number, dragging: boolean, frequency: number, damping: number, dt: number) {
+  radius: number, squash: number, pending: number, dragging: boolean, coasting: boolean, dt: number) {
   'worklet';
   const side = Math.sign(destination);
   const pressure = dragging ? Math.max(0, Math.abs(destination) - limit) : 0;
   const touching = pressure > 0 && side * position >= limit - .5;
-  const spring = springStep(position, velocity, touching ? side * limit : destination, frequency, damping, dt);
+  const spring = coasting
+    ? coastStep(position, velocity, destination, dt)
+    : springStep(position, velocity, touching ? side * limit : destination, dragging ? 46 : 6.8, dragging ? .88 : .71, dt);
   let compression = squash * Math.exp(-dt * 10);
   if (touching) {
     const load = side * Math.min(.27, pressure / radius * .8);
@@ -83,7 +100,7 @@ function stepAgainstWall(position: number, velocity: number, destination: number
     : Math.min(radius * 20, Math.max((speed + wall * pending) * .84, wall * squash * radius * 33));
   const rebound = -wall * kick;
   return {position: wall * limit, velocity: rebound, compression, pending: 0,
-    destination: dragging ? destination : Math.max(-limit, Math.min(limit, wall * limit + rebound * .16))};
+    destination: coasting ? wall * limit + rebound / coastRate : destination};
 }
 
 export const restingMotion = { ...restingBody, remainingImpulse: origin, body: restingBody,
@@ -97,8 +114,7 @@ export function advanceMotion(previous: typeof restingMotion, target: Vector | n
   const steps = Math.max(1, Math.ceil(elapsed * 120));
   const dt = elapsed / steps;
   let destination = target ?? landing ?? origin;
-  const frequency = target ? 46 : landing ? 13 : 6.8;
-  const damping = target ? .88 : landing ? .85 : .71;
+  const coasting = !target && landing !== null;
   let {x, y, vx, vy, body, roll, remainingImpulse, squash} = previous;
   const impulseFraction = -Math.expm1(-dt / .032);
   for (let i = 0; i < steps; i++) {
@@ -106,8 +122,8 @@ export function advanceMotion(previous: typeof restingMotion, target: Vector | n
     // Spreading it over a short interval keeps the hand-off continuous.
     const dx = remainingImpulse.x * impulseFraction, dy = remainingImpulse.y * impulseFraction;
     remainingImpulse = {x: remainingImpulse.x - dx, y: remainingImpulse.y - dy};
-    const horizontal = stepAgainstWall(x, vx + dx, destination.x, limits.x, radius, squash.x, remainingImpulse.x, !!target, frequency, damping, dt);
-    const vertical = stepAgainstWall(y, vy + dy, destination.y, limits.y, radius, squash.y, remainingImpulse.y, !!target, frequency, damping, dt);
+    const horizontal = stepAgainstWall(x, vx + dx, destination.x, limits.x, radius, squash.x, remainingImpulse.x, !!target, coasting, dt);
+    const vertical = stepAgainstWall(y, vy + dy, destination.y, limits.y, radius, squash.y, remainingImpulse.y, !!target, coasting, dt);
     x = horizontal.position; y = vertical.position;
     vx = horizontal.velocity; vy = vertical.velocity;
     remainingImpulse = {x: horizontal.pending, y: vertical.pending};
@@ -120,13 +136,13 @@ export function advanceMotion(previous: typeof restingMotion, target: Vector | n
   return {x, y, vx, vy, remainingImpulse, body, roll, squash, landing: landing && destination, time: previous.time + elapsed};
 }
 
-// Keep ordinary placement close to the fingers. A flick with enough momentum
-// to reach a wall needs an unconstrained target until the collision is solved.
-export function throwTarget(position: number, speed: number, limit: number) {
+export function projectLanding(position: Vector, velocity: Vector, freshness: number) {
   'worklet';
-  const coast = position + speed * .12;
-  if (Math.abs(coast) >= limit && Math.sign(coast) === Math.sign(speed)) return coast;
-  return position + Math.max(-36, Math.min(36, speed * .05));
+  const speed = Math.hypot(velocity.x, velocity.y) * freshness;
+  // A deliberate placement travels very little. A flick carries its heading
+  // through open space and may reach another wall before it comes to rest.
+  const carry = freshness / coastRate * (speed * speed / (speed * speed + 140 * 140));
+  return {x: position.x + velocity.x * carry, y: position.y + velocity.y * carry};
 }
 
 export function releaseImpulse(finger: Vector, motion: typeof restingMotion, ageMs: number) {
