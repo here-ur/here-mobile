@@ -1,1 +1,1 @@
-export { default } from '../features/voice/VoiceScreen';
+export { default } from '../features/shell/HomeScreen';

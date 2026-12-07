@@ -1,0 +1,64 @@
+import { useCallback, useRef, useState, type ComponentRef } from 'react';
+import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { router, useFocusEffect } from 'expo-router';
+import { useApp } from '../shell/AppProvider';
+import { BackHeader, IconButton, Scene, ui } from '../shell/components';
+import { theme as t } from '../../ui/theme';
+import { voice } from '../voice/voice';
+export default function ChatScreen() {
+  const {session} = useApp();
+  return <AccountChatScreen key={session?.user.id ?? 'guest'} />;
+}
+function AccountChatScreen() {
+  const app = useApp(); const {chat, chatState: state} = app;
+  const [draft, setDraft] = useState(''); const [sending, setSending] = useState(false); const [error, setError] = useState('');
+  const list = useRef<ComponentRef<typeof ScrollView>>(null), bottom = useRef(true), paging = useRef(false);
+  useFocusEffect(useCallback(() => { void chat?.refresh(); }, [chat]));
+  const locked = sending || state.sending || state.loading || !state.ready || !!state.pending || app.live;
+  async function send() {
+    if (locked || !draft.trim()) return;
+    setSending(true); setError(''); const text = draft;
+    try {
+      if (!await app.ensureReady()) return;
+      if (['preparing', 'listening', 'thinking', 'speaking', 'ending'].includes((await voice.snapshot()).phase)) { setError('음성 대화를 마친 뒤 보내주세요.'); return; }
+      bottom.current = true; setDraft('');
+      if (!await chat?.send(text)) setDraft(text);
+    }
+    catch (e) { setError(e instanceof Error ? e.message : '대화를 확인해 주세요.'); }
+    finally { setSending(false); }
+  }
+  function releasePending() {
+    Alert.alert('다음 이야기를 보낼까요?', '이전 요청이 서버에서 처리됐을 수 있어요. 먼저 기록을 새로고침해 확인해 주세요. 계속하면 이전 메시지를 자동으로 재전송하지 않고 새 메시지를 보낼 수 있어요.', [{text: '취소', style: 'cancel'}, {text: '계속하기', onPress: () => void chat?.releasePending()}]);
+  }
+  return <Scene glow={false}><BackHeader title="here"><IconButton name={{ios: 'line.3.horizontal', android: 'menu'}} label="메뉴 열기" onPress={() => router.push('/menu')} /></BackHeader>
+    <KeyboardAvoidingView style={s.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <ScrollView ref={list} style={s.flex} contentContainerStyle={s.messages} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" maintainVisibleContentPosition={{minIndexForVisible: 0}}
+        onLayout={() => {if (bottom.current && !paging.current) list.current?.scrollToEnd({animated: false});}}
+        onScroll={e => { const {contentOffset, contentSize, layoutMeasurement} = e.nativeEvent; bottom.current = contentSize.height-contentOffset.y-layoutMeasurement.height < 100; }} scrollEventThrottle={100}
+        onContentSizeChange={() => {if (bottom.current && !paging.current) list.current?.scrollToEnd({animated: false});}}>
+        {state.cursor && <Pressable disabled={state.loading} style={s.load} onPress={() => {paging.current = true; void chat?.refresh(true).finally(() => {paging.current = false;});}}><Text style={ui.secondary}>이전 대화 더 보기</Text></Pressable>}
+        {state.loading && <ActivityIndicator color={t.secondary} style={s.load} />}
+        {!state.messages.length && !state.loading && <View style={s.empty}><Text style={s.emptyTitle}>어떤 이야기든 좋아요.</Text><Text style={ui.secondary}>지금 떠오르는 말부터 적어보세요.</Text></View>}
+        {state.messages.map((message, i) => {
+          const previous = state.messages[i-1]; const divider = !previous || new Date(previous.at).toDateString() !== new Date(message.at).toDateString();
+          return <View key={message.id}>{divider && <Text style={s.date}>{new Date(message.at).toLocaleDateString('ko-KR', {month: 'long', day: 'numeric'})}</Text>}<View style={[s.bubble, message.role === 'user' ? s.user : s.assistant]}><Text selectable style={[s.message, message.role === 'user' && s.userText]}>{message.content}</Text></View></View>;
+        })}
+        {state.sending && <View style={s.typing}><ActivityIndicator color={t.secondary} size="small" /><Text style={ui.secondary}>이야기를 생각하고 있어요</Text></View>}
+      </ScrollView>
+      {!!(state.error || error || app.error) && <View style={s.feedback}><Text style={s.error}>{state.error || error || app.error}</Text><Pressable accessibilityRole="button" onPress={() => state.ready ? void chat?.refresh() : void chat?.load()} style={s.retry}><Text style={s.retryText}>기록 새로고침</Text></Pressable></View>}
+      {state.pending && !state.sending && <Pressable onPress={releasePending} style={s.retry}><Text style={s.retryText}>확인 후 다음 이야기 보내기</Text></Pressable>}
+      {!!state.warning && <Pressable onPress={() => void chat?.flush()} style={s.feedback}><Text style={s.error}>{state.warning}</Text><Text style={s.retryText}>저장 다시 시도</Text></Pressable>}
+      {app.live && <Text style={ui.notice}>음성 대화를 마치면 글로 보낼 수 있어요.</Text>}
+      {!app.session && <Pressable onPress={app.openAccount} style={s.retry}><Text style={s.retryText}>로그인하고 대화하기</Text></Pressable>}
+      <View style={s.composer}><IconButton name={{ios: 'plus', android: 'add'}} label="대화 방식 선택" onPress={() => router.push('/actions')} size={24} />
+        <View style={s.inputWrap}><TextInput testID="chat-input" accessibilityLabel="메시지" value={draft} onChangeText={setDraft} placeholder="여기에 이야기해 주세요" placeholderTextColor={t.muted} multiline maxLength={8000} editable={!state.sending && !sending} style={s.input} />{!!draft.trim() && <IconButton name={{ios: 'arrow.up', android: 'arrow_upward'}} label="메시지 보내기" onPress={() => void send()} disabled={locked} filled size={21} />}</View>
+        {!draft.trim() && <IconButton name={{ios: 'mic', android: 'mic'}} label="음성으로 전환하기" onPress={() => void app.begin()} disabled={state.sending || sending} />}
+      </View>
+    </KeyboardAvoidingView></Scene>;
+}
+const s = StyleSheet.create({
+  flex: {flex: 1}, messages: {paddingHorizontal: 24, paddingBottom: 18, flexGrow: 1}, empty: {flex: 1, justifyContent: 'center', gap: 14, paddingBottom: 40}, emptyTitle: {fontSize: 26, color: t.text, letterSpacing: -.8}, date: {fontSize: 11, color: t.muted, textAlign: 'center', marginTop: 24, marginBottom: 24},
+  bubble: {maxWidth: '88%', paddingHorizontal: 17, paddingVertical: 13, marginBottom: 12, borderRadius: 22}, user: {backgroundColor: t.text, alignSelf: 'flex-end', borderBottomRightRadius: 6}, assistant: {backgroundColor: t.raised, alignSelf: 'flex-start', borderBottomLeftRadius: 6}, message: {fontSize: 16, lineHeight: 25, color: t.text}, userText: {color: t.background}, typing: {flexDirection: 'row', gap: 10, paddingVertical: 18, alignItems: 'center'}, load: {padding: 16, alignItems: 'center'},
+  composer: {paddingHorizontal: 12, paddingTop: 12, paddingBottom: 12, flexDirection: 'row', alignItems: 'flex-end', gap: 4, borderTopWidth: StyleSheet.hairlineWidth, borderColor: t.border}, inputWrap: {flex: 1, flexDirection: 'row', alignItems: 'flex-end', backgroundColor: t.raised, padding: 4, borderRadius: 28}, input: {flex: 1, minHeight: 44, maxHeight: 140, paddingHorizontal: 14, paddingTop: 12, paddingBottom: 12, fontSize: 16, lineHeight: 22, color: t.text},
+  feedback: {paddingHorizontal: 24, paddingVertical: 8, gap: 4}, error: {color: t.danger, fontSize: 12, lineHeight: 18}, retry: {minHeight: 44, justifyContent: 'center', alignItems: 'center'}, retryText: {color: t.text, fontSize: 13, paddingVertical: 8},
+});

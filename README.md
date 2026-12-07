@@ -1,11 +1,13 @@
 # Here 모바일
 
-Expo SDK 58 / React Native 기반 iOS·Android 공통 음성 앱. iOS부터 실제 대화를 검증한다.
+Expo SDK 58 / React Native 기반 iOS·Android 공통 대화 앱. iOS부터 실제 대화를 검증한다.
 웹과 서버는 별도 [here-ur/here](https://github.com/here-ur/here) 저장소에 유지한다.
 
 ## 현재 구현
 
 - Libraries.dev Voice 기준으로 교체한 어두운 화면, 로그인·동의 시트, 마이크·종료 조작
+- 홈 하단 `+ / 채팅 / 마이크`, 상단 메뉴·계정, 채팅·음성 전환
+- 기존 Here 서버의 텍스트 답변·대화 기록 페이지 조회, 계정별 SQLCipher 저장과 기록 동기화
 - Voice 디자인을 Skia로 이식한 공통 음성 시각화
 - 기존 Here 이메일·카카오 로그인, PKCE S256, SQLCipher와 SecureStore
 - react-native-webrtc와 공통 TypeScript 통화·맥락·delegation 런타임
@@ -13,7 +15,7 @@ Expo SDK 58 / React Native 기반 iOS·Android 공통 음성 앱. iOS부터 실�
 
 고양이 이미지와 기존 splash 디자인을 제거했다. 서버의 성격·말투 프롬프트는 변경하지 않았다.
 이 빌드는 음성 통합 테스트용이다. 실제 대화 품질과 앱 전환·잠금 동작 검증이 끝난 제품은 아니다.
-구현 범위와 QA 기록은 [음성 테스트](docs/voice-test.md)를 참고한다.
+구현 범위와 QA 기록은 [앱 구조와 채팅](docs/app-shell.md), [음성 테스트](docs/voice-test.md)를 참고한다.
 
 ## 실행
 
