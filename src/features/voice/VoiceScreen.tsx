@@ -121,11 +121,11 @@ export default function VoiceScreen() {
         {!!state.storageWarning && <Text style={s.notice}>{state.storageWarning}</Text>}
       </View>
       <View style={s.controls}>
-        <Pressable accessibilityRole="button" accessibilityLabel="내 계정" onPress={() => setSheet('account')} style={({pressed}) => [s.accountPill, pressed && s.pressed]}><Text style={s.pillText}>{session ? '내 계정' : '로그인'}</Text><SymbolView name="chevron.down" size={10} tintColor={t.secondary} /></Pressable>
+        <View style={s.controlSide}><Pressable accessibilityRole="button" accessibilityLabel="내 계정" onPress={() => setSheet('account')} style={({pressed}) => [s.accountPill, pressed && s.pressed]}><Text style={s.pillText}>{session ? '내 계정' : '로그인'}</Text><SymbolView name="chevron.down" size={10} tintColor={t.secondary} /></Pressable></View>
         <Pressable accessibilityRole="button" accessibilityLabel={live ? state.muted ? '마이크 켜기' : '마이크 끄기' : '음성 대화 시작'} disabled={busy || restoring || state.phase === 'preparing' || state.phase === 'ending'} onPress={() => {if (live) void voice.setMuted(!state.muted); else void begin();}} style={({pressed}) => [s.mic, state.muted && s.micMuted, pressed && s.pressed, (busy || restoring) && s.disabled]}>
           {busy || restoring || state.phase === 'preparing' || state.phase === 'ending' ? <ActivityIndicator color="#121212" /> : <SymbolView name={state.muted ? 'mic.slash.fill' : 'mic.fill'} tintColor={state.muted ? t.text : '#121212'} size={25} />}
         </Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel="대화 종료" disabled={!live || state.phase === 'ending'} onPress={() => void voice.stop()} style={({pressed}) => [s.end, !live && s.disabled, pressed && s.pressed]}><SymbolView name="xmark" size={23} tintColor={t.text} /></Pressable>
+        <View style={[s.controlSide, s.controlSideEnd]}><Pressable accessibilityRole="button" accessibilityLabel="대화 종료" disabled={!live || state.phase === 'ending'} onPress={() => void voice.stop()} style={({pressed}) => [s.end, !live && s.disabled, pressed && s.pressed]}><SymbolView name="xmark" size={23} tintColor={t.text} /></Pressable></View>
       </View>
       <Text style={s.footer}>{live ? state.phase === 'ending' ? '서버의 종료를 확인하고 있어요' : state.muted ? '마이크를 누르면 다시 들을 수 있어요' : '언제든 말을 이어가도 괜찮아요' : '마이크를 눌러 대화 시작'}</Text>
     </SafeAreaView>
