@@ -41,14 +41,17 @@ half4 main(float2 pixel) {
   // Project shutter displacement onto the silhouette normal instead of
   // evaluating the entire deformation for each blur sample.
   float2 outward=uv/max(d,.001);
-  float edge=(1.2+.5*abs(dot(blur,outward)))/r;
-  float coverage=1.0-smoothstep(1.0-edge,1.0+edge,d);
-  // Broad, quiet lighting keeps the object a simple blue circle at every angle.
-  float2 lighting=float2(.08*cos(roll)-.25*sin(roll),.25*cos(roll)+.08*sin(roll));
-  float shade=clamp(.5+dot(uv,lighting),0.0,1.0);
-  float3 color=mix(float3(.36,.73,.84),float3(.25,.58,.74),shade);
+  float shutter=.5*abs(dot(blur,outward))/r;
+  // A soft rim is visible at rest. Directional shutter blur widens it during a flick.
+  float feather=clamp(r*.12,3.0,11.0)/r;
+  float edge=sqrt(feather*feather+shutter*shutter);
+  float core=1.0-smoothstep(1.0-edge,1.0+edge,d);
+  float scatter=1.0-smoothstep(.68-edge,1.32+edge,d);
+  float coverage=mix(core,scatter,.30);
+
+  float2 light=float2(-.20*cos(roll)+.29*sin(roll),-.29*cos(roll)-.20*sin(roll));
+  float diffuse=1.0-smoothstep(.06,1.58,length(uv-light));
+  float3 color=mix(float3(.25,.55,.71),float3(.40,.75,.84),diffuse);
   color+=held*.025+pulse*.035;
-  float halo=exp(-max(0.0,d-1.0)*14.0)*.035;
-  float alpha=coverage+halo*(1.0-coverage);
-  return half4(color*coverage+float3(.23,.54,.7)*halo*(1.0-coverage),alpha);
+  return half4(color*coverage,coverage);
 }`;
