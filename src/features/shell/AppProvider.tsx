@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { ActivityIndicator, Alert, AppState, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
-import { router } from 'expo-router';
+import { router, usePathname } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import type { Session } from '@supabase/supabase-js';
 import { auth, api } from '../../services/auth';
@@ -13,7 +13,7 @@ import { styles as s } from '../voice/styles';
 import { createChat } from '../chat/service';
 import { emptyChat, type ChatClient, type ChatState } from '../chat/client';
 
-type AppContextValue = { session: Session | null; restoring: boolean; state: VoiceState; live: boolean; busy: boolean; error: string; notice: string; chat: ChatClient | null; chatState: ChatState; openAccount(): void; begin(): Promise<void>; openChat(): Promise<void>; ensureReady(): Promise<Session | null> };
+type AppContextValue = { session: Session | null; restoring: boolean; state: VoiceState; live: boolean; busy: boolean; error: string; notice: string; chat: ChatClient | null; chatState: ChatState; openAccount(): void; endVoice(): void; begin(): Promise<void>; openChat(): Promise<void>; ensureReady(): Promise<Session | null> };
 const AppContext = createContext<AppContextValue | null>(null);
 const emptySnapshot = () => emptyChat;
 const emptySubscribe = () => () => {};
@@ -32,6 +32,7 @@ export function AppProvider({children}: {children: ReactNode}) {
   const [expanded, setExpanded] = useState<number | null>(null);
 
   const epoch = useRef(0);
+  const path = usePathname();
   const live = ['preparing', 'listening', 'thinking', 'speaking', 'ending'].includes(state.phase);
 
   const userId = session?.user.id;
@@ -50,13 +51,18 @@ export function AppProvider({children}: {children: ReactNode}) {
     if (consent.required) { setConsents([false, false]); setSheet('consent'); return null; }
     return next;
   }
+  function showConversation(target: '/voice' | '/chat') {
+    if (path === target) return;
+    if (path === '/chat' || path === '/voice') router.replace(target);
+    else router.navigate(target);
+  }
   async function openChat() {
     if (live) {
       Alert.alert('음성 대화를 마칠까요?', '음성 대화를 마친 뒤 글로 이어서 이야기할 수 있어요.', [
-        {text: '취소', style: 'cancel'}, {text: '마치고 채팅', onPress: () => { void voice.stop().then(() => { router.navigate('/chat'); }).catch(() => setError('음성 대화 종료를 확인해 주세요.')); }},
+        {text: '취소', style: 'cancel'}, {text: '마치고 채팅', onPress: () => { void voice.stop().then(() => { showConversation('/chat'); }).catch(() => setError('음성 대화 종료를 확인해 주세요.')); }},
       ]); return;
     }
-    try { if (await ensureReady()) router.navigate('/chat'); }
+    try { if (await ensureReady()) showConversation('/chat'); }
     catch (e) { setError(e instanceof Error ? e.message : '대화를 열지 못했어요.'); }
   }
   useEffect(() => {
@@ -91,7 +97,7 @@ export function AppProvider({children}: {children: ReactNode}) {
   async function begin() {
     if (busy || restoring) return;
     if (chat?.snapshot().sending) { setError('글 답변이 끝난 뒤 음성으로 전환할 수 있어요.'); return; }
-    if (live) { router.navigate('/voice'); return; }
+    if (live) { showConversation('/voice'); return; }
     setError(''); setNotice('');
     if (!session) { setSheet('account'); return; }
     setBusy(true); const version = epoch.current;
@@ -100,10 +106,13 @@ export function AppProvider({children}: {children: ReactNode}) {
       if (version !== epoch.current) return;
       if (consent.required) { setConsents([false, false]); setSheet('consent'); return; }
       if (chat?.snapshot().sending) { setError('글 답변이 끝난 뒤 음성으로 전환할 수 있어요.'); return; }
-      router.navigate('/voice');
+      showConversation('/voice');
       await voice.start(appConfig.apiBaseUrl, next.access_token, next.user.id, next.expires_at ?? 0);
     } catch (e) { setError(e instanceof Error ? e.message : '연결을 다시 확인해 주세요.'); }
     finally { setBusy(false); }
+  }
+  function endVoice() {
+    void voice.stop().catch(() => setError('음성 대화 종료를 확인해 주세요.'));
   }
   async function login() {
     if (!auth || busy || live) return;
@@ -151,7 +160,7 @@ export function AppProvider({children}: {children: ReactNode}) {
     ]);
   }
 
-  return <AppContext.Provider value={{session, restoring, state, live, busy, error, notice, chat, chatState, openAccount: () => {setError(''); setSheet('account');}, begin, openChat, ensureReady}}>
+  return <AppContext.Provider value={{session, restoring, state, live, busy, error, notice, chat, chatState, openAccount: () => {setError(''); setSheet('account');}, begin, endVoice, openChat, ensureReady}}>
     {children}
     <Modal visible={sheet !== null} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => {if (!busy) setSheet(null);}}>
       <KeyboardAvoidingView style={s.sheet} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>

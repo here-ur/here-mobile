@@ -4,6 +4,8 @@ import { AppProvider } from '../features/shell/AppProvider';
 import { useReducedMotion } from 'react-native-reanimated';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
+export const unstable_settings = { initialRouteName: '(conversation)' };
+
 export default function RootLayout() {
   const reduced = useReducedMotion();
   return (

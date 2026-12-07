@@ -27,6 +27,9 @@ function readMessages(value: unknown): ChatMessage[] {
 
 /** One account, one serial generation. Only immutable history uploads are retried. */
 export class ChatClient {
+  private draft = '';
+  getDraft() { return this.draft; }
+  setDraft(value: string) { this.draft = value; }
   private state: ChatState = {...emptyChat};
   private listeners = new Set<(state: ChatState) => void>();
   private abort = new AbortController();

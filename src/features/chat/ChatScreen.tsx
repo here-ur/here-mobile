@@ -1,8 +1,9 @@
 import { useCallback, useRef, useState, type ComponentRef } from 'react';
-import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { useApp } from '../shell/AppProvider';
-import { BackHeader, IconButton, Scene, ui } from '../shell/components';
+import Animated, { FadeInDown, FadeOutDown } from 'react-native-reanimated';
+import { IconButton, ui } from '../shell/components';
 import { theme as t } from '../../ui/theme';
 import { voice } from '../voice/voice';
 export default function ChatScreen() {
@@ -11,7 +12,9 @@ export default function ChatScreen() {
 }
 function AccountChatScreen() {
   const app = useApp(); const {chat, chatState: state} = app;
-  const [draft, setDraft] = useState(''); const [sending, setSending] = useState(false); const [error, setError] = useState('');
+  const [draft, updateDraft] = useState(() => chat?.getDraft() ?? '');
+  function setDraft(value: string) { chat?.setDraft(value); updateDraft(value); }
+  const [sending, setSending] = useState(false); const [error, setError] = useState('');
   const list = useRef<ComponentRef<typeof ScrollView>>(null), bottom = useRef(true), paging = useRef(false);
   useFocusEffect(useCallback(() => { void chat?.refresh(); }, [chat]));
   const locked = sending || state.sending || state.loading || !state.ready || !!state.pending || app.live;
@@ -30,8 +33,13 @@ function AccountChatScreen() {
   function releasePending() {
     Alert.alert('다음 이야기를 보낼까요?', '이전 요청이 서버에서 처리됐을 수 있어요. 먼저 기록을 새로고침해 확인해 주세요. 계속하면 이전 메시지를 자동으로 재전송하지 않고 새 메시지를 보낼 수 있어요.', [{text: '취소', style: 'cancel'}, {text: '계속하기', onPress: () => void chat?.releasePending()}]);
   }
-  return <Scene glow={false}><BackHeader title="here"><IconButton name={{ios: 'line.3.horizontal', android: 'menu'}} label="메뉴 열기" onPress={() => router.push('/menu')} /></BackHeader>
-    <KeyboardAvoidingView style={s.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+  function close() {
+    Keyboard.dismiss();
+    router.dismissTo('/');
+  }
+  return <Animated.View entering={FadeInDown.duration(220)} exiting={FadeOutDown.duration(140)} style={s.flex}>
+    <View style={s.top}><Text accessibilityRole="header" style={ui.headerTitle}>here</Text></View>
+    <View style={s.flex}>
       <ScrollView ref={list} style={s.flex} contentContainerStyle={s.messages} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" maintainVisibleContentPosition={{minIndexForVisible: 0}}
         onLayout={() => {if (bottom.current && !paging.current) list.current?.scrollToEnd({animated: false});}}
         onScroll={e => { const {contentOffset, contentSize, layoutMeasurement} = e.nativeEvent; bottom.current = contentSize.height-contentOffset.y-layoutMeasurement.height < 100; }} scrollEventThrottle={100}
@@ -51,14 +59,15 @@ function AccountChatScreen() {
       {app.live && <Text style={ui.notice}>음성 대화를 마치면 글로 보낼 수 있어요.</Text>}
       {!app.session && <Pressable onPress={app.openAccount} style={s.retry}><Text style={s.retryText}>로그인하고 대화하기</Text></Pressable>}
       <View style={s.composer}><IconButton name={{ios: 'plus', android: 'add'}} label="대화 방식 선택" onPress={() => router.push('/actions')} size={24} />
-        <View style={s.inputWrap}><TextInput testID="chat-input" accessibilityLabel="메시지" value={draft} onChangeText={setDraft} placeholder="여기에 이야기해 주세요" placeholderTextColor={t.muted} multiline maxLength={8000} editable={!state.sending && !sending} style={s.input} />{!!draft.trim() && <IconButton name={{ios: 'arrow.up', android: 'arrow_upward'}} label="메시지 보내기" onPress={() => void send()} disabled={locked} filled size={21} />}</View>
+        <View style={s.inputWrap}><TextInput autoFocus testID="chat-input" accessibilityLabel="메시지" value={draft} onChangeText={setDraft} placeholder="여기에 이야기해 주세요" placeholderTextColor={t.muted} multiline maxLength={8000} editable={!state.sending && !sending} style={s.input} /><IconButton name={{ios: 'xmark', android: 'close'}} label="채팅 닫기" onPress={close} size={17} /></View>
+        {!!draft.trim() && <IconButton name={{ios: 'arrow.up', android: 'arrow_upward'}} label="메시지 보내기" onPress={() => void send()} disabled={locked} filled size={21} />}
         {!draft.trim() && <IconButton name={{ios: 'mic', android: 'mic'}} label="음성으로 전환하기" onPress={() => void app.begin()} disabled={state.sending || sending} />}
       </View>
-    </KeyboardAvoidingView></Scene>;
+    </View></Animated.View>;
 }
 const s = StyleSheet.create({
-  flex: {flex: 1}, messages: {paddingHorizontal: 24, paddingBottom: 18, flexGrow: 1}, empty: {flex: 1, justifyContent: 'center', gap: 14, paddingBottom: 40}, emptyTitle: {fontSize: 26, color: t.text, letterSpacing: -.8}, date: {fontSize: 11, color: t.muted, textAlign: 'center', marginTop: 24, marginBottom: 24},
+  flex: {flex: 1}, top: {height: 56, alignItems: 'center', justifyContent: 'center'}, messages: {paddingLeft: '17%', paddingRight: 18, paddingBottom: 18, flexGrow: 1}, empty: {flex: 1, justifyContent: 'center', gap: 14, paddingBottom: 40}, emptyTitle: {fontSize: 26, color: t.text, letterSpacing: -.8}, date: {fontSize: 11, color: t.muted, textAlign: 'center', marginTop: 24, marginBottom: 24},
   bubble: {maxWidth: '88%', paddingHorizontal: 17, paddingVertical: 13, marginBottom: 12, borderRadius: 22}, user: {backgroundColor: t.text, alignSelf: 'flex-end', borderBottomRightRadius: 6}, assistant: {backgroundColor: t.raised, alignSelf: 'flex-start', borderBottomLeftRadius: 6}, message: {fontSize: 16, lineHeight: 25, color: t.text}, userText: {color: t.background}, typing: {flexDirection: 'row', gap: 10, paddingVertical: 18, alignItems: 'center'}, load: {padding: 16, alignItems: 'center'},
-  composer: {paddingHorizontal: 12, paddingTop: 12, paddingBottom: 12, flexDirection: 'row', alignItems: 'flex-end', gap: 4, borderTopWidth: StyleSheet.hairlineWidth, borderColor: t.border}, inputWrap: {flex: 1, flexDirection: 'row', alignItems: 'flex-end', backgroundColor: t.raised, padding: 4, borderRadius: 28}, input: {flex: 1, minHeight: 44, maxHeight: 140, paddingHorizontal: 14, paddingTop: 12, paddingBottom: 12, fontSize: 16, lineHeight: 22, color: t.text},
+  composer: {paddingHorizontal: 12, paddingTop: 6, paddingBottom: 8, flexDirection: 'row', alignItems: 'flex-end', gap: 4}, inputWrap: {flex: 1, flexDirection: 'row', alignItems: 'flex-end', backgroundColor: t.raised, padding: 4, borderRadius: 28}, input: {flex: 1, minHeight: 44, maxHeight: 140, paddingHorizontal: 14, paddingTop: 12, paddingBottom: 12, fontSize: 16, lineHeight: 22, color: t.text},
   feedback: {paddingHorizontal: 24, paddingVertical: 8, gap: 4}, error: {color: t.danger, fontSize: 12, lineHeight: 18}, retry: {minHeight: 44, justifyContent: 'center', alignItems: 'center'}, retryText: {color: t.text, fontSize: 13, paddingVertical: 8},
 });
