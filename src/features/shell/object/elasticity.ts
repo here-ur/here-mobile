@@ -1,21 +1,28 @@
 export const restingBody = { x: 0, y: 0, vx: 0, vy: 0 };
 
-// The dragged point follows the finger directly. The rest of the circle has
-// mass and a weaker tether to its resting position while the user holds it.
+// Exact solution of a damped spring for a stationary target during one frame.
+// A target or stiffness change preserves both position and incoming velocity.
+export function springStep(position: number, velocity: number, target: number,
+  frequency: number, damping: number, seconds: number) {
+  'worklet';
+  const delta = position - target;
+  const decay = damping * frequency;
+  const rate = frequency * Math.sqrt(1 - damping * damping);
+  const cosine = Math.cos(rate * seconds);
+  const sine = Math.sin(rate * seconds) / rate;
+  const envelope = Math.exp(-decay * seconds);
+  return {
+    position: target + envelope * (delta * cosine + (velocity + decay * delta) * sine),
+    velocity: envelope * (velocity * cosine - (decay * velocity + frequency * frequency * delta) * sine),
+  };
+}
+
 export function advanceBody(body: typeof restingBody, x: number, y: number, held: number, seconds: number) {
   'worklet';
-  const { vx, vy } = body;
-  let speedX = vx, speedY = vy, bodyX = body.x, bodyY = body.y;
-  const targetFraction = 1 - .30 * held;
-  const steps = Math.max(1, Math.ceil(seconds * 120));
-  const dt = seconds / steps;
-  for (let i = 0; i < steps; i++) {
-    speedX += ((x * targetFraction - bodyX) * 150 - speedX * 12) * dt;
-    speedY += ((y * targetFraction - bodyY) * 150 - speedY * 12) * dt;
-    bodyX += speedX * dt;
-    bodyY += speedY * dt;
-  }
-  return { x: bodyX, y: bodyY, vx: speedX, vy: speedY };
+  const fraction = 1 - .21 * held;
+  const horizontal = springStep(body.x, body.vx, x * fraction, 13, .68, seconds);
+  const vertical = springStep(body.y, body.vy, y * fraction, 13, .68, seconds);
+  return { x: horizontal.position, y: vertical.position, vx: horizontal.velocity, vy: vertical.velocity };
 }
 
 export function elasticPull(x: number, y: number, body: typeof restingBody, radius: number) {

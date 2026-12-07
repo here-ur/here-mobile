@@ -67,3 +67,15 @@ test('a diagonal stretch can be grabbed along its tail', async () => {
   assert.ok(hitsBody(-1.05, -1.05, pull, { x: 0, y: 0 }));
   assert.ok(!hitsBody(.95, -.95, pull, { x: 0, y: 0 }));
 });
+
+test('spring keeps incoming velocity on reversal and agrees across frame rates', async () => {
+  const { springStep } = await import('../src/features/shell/object/elasticity.ts');
+  const start = springStep(0, 0, 90, 51, .87, .024);
+  const reversal = springStep(start.position, start.velocity, -50, 51, .87, .001);
+  assert.ok(reversal.position > start.position);
+  const whole = springStep(reversal.position, reversal.velocity, 0, 8.4, .39, .05);
+  let split = reversal;
+  for (let i = 0; i < 6; i++) split = springStep(split.position, split.velocity, 0, 8.4, .39, .05 / 6);
+  assert.ok(Math.abs(whole.position - split.position) < 1e-8);
+  assert.ok(Math.abs(whole.velocity - split.velocity) < 1e-8);
+});
