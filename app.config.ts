@@ -61,7 +61,7 @@ const config: ExpoConfig = {
     ['expo-sqlite', { useSQLCipher: true }],
     ['expo-build-properties', { ios: { deploymentTarget: '17.0' } }],
     ['expo-splash-screen', {
-      backgroundColor: '#582416',
+      backgroundColor: '#9B410E',
     }],
   ],
   experiments: { typedRoutes: true },

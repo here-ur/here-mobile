@@ -3,18 +3,21 @@ import { useState, type ComponentProps } from 'react';
 import { StyleSheet } from 'react-native';
 import Animated from 'react-native-reanimated';
 
-// Broad, asymmetric folds of color. The canvas only updates on resize.
+// Overlapping diffuse pools of orange. The canvas only updates on resize.
 const material = Skia.RuntimeEffect.Make(`
 uniform float2 size;
+float bloom(float2 uv, float2 center, float2 spread) {
+  float2 distance = (uv - center) / spread;
+  return exp(-dot(distance, distance));
+}
 half4 main(float2 pixel) {
   float2 uv = pixel / max(size, float2(1));
-  float fold = uv.y - .48 + .22 * sin(3.9 * uv.x + .25) - .36 * uv.x;
-  float light = exp(-fold * fold * 24.) * (.34 + .66 * uv.x);
-  float lip = exp(-abs(fold + .065) * 14.) * smoothstep(.10, .95, uv.x);
-  float ember = exp(-7. * dot(uv - float2(-.08, .71), uv - float2(-.08, .71)));
-  float3 tint = mix(float3(.39,.135,.063), float3(.82,.335,.13), light);
-  tint += float3(.16,.105,.065) * lip + float3(.20,.061,.012) * ember;
-  float edges = smoothstep(.07,.26,uv.y) * (1. - smoothstep(.75,.98,uv.y));
+  float2 field = uv + float2(.12 * sin(4.2 * uv.y), .07 * sin(4.6 * uv.x));
+  float apricot = bloom(field, float2(1.08, .28), float2(.77, .35));
+  float tangerine = bloom(field, float2(-.12, .70), float2(.68, .36));
+  float3 tint = mix(float3(.66,.25,.045), float3(1.,.64,.30), apricot);
+  tint = mix(tint, float3(.99,.46,.12), tangerine);
+  float edges = smoothstep(.0,.23,uv.y) * (1. - smoothstep(.73,1.,uv.y));
   return half4(tint * edges, edges);
 }`)!;
 
