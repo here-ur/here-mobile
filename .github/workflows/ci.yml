@@ -45,5 +45,19 @@ jobs:
           cache-read-only: false
       - run: npm ci
       - run: npx expo prebuild --platform android --no-install
-      - run: ./gradlew :app:assembleDebug --no-daemon -PreactNativeArchitectures=arm64-v8a
+      - name: Assemble Android debug APK
         working-directory: android
+        env:
+          CMAKE_BUILD_PARALLEL_LEVEL: 2
+        run: |
+          set -o pipefail
+          (while true; do date -u; free -m; df -h .; sleep 30; done) > native-resources.log &
+          monitor_pid=$!
+          trap 'kill "$monitor_pid" 2>/dev/null || true' EXIT
+          ./gradlew :app:assembleDebug --no-daemon --no-parallel --max-workers=2 --stacktrace --console=plain -PreactNativeArchitectures=arm64-v8a 2>&1 | tee native-build.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-build-diagnostics
+          path: android/native-*.log
+          retention-days: 7
