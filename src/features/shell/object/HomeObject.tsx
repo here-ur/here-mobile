@@ -5,6 +5,7 @@ import { Canvas, Fill, Shader, Skia } from '@shopify/react-native-skia';
 import { GestureDetector, GestureStateManager, useManualGesture, type GestureTouchEvent } from 'react-native-gesture-handler';
 import { cancelAnimation, useDerivedValue, useFrameCallback, useReducedMotion, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { clamp, fitPose, grip, moveGrip, type Grip, type Pose } from './interaction';
+import { advanceBody, elasticPull, hitsBody, restingBody } from './elasticity';
 import { objectShader } from './shader';
 
 const material = (() => {
@@ -28,7 +29,7 @@ export function HomeObject() {
   const radius = Math.max(1, Math.min(size.width * .162, size.height * .28));
   const bounds = { ...size, radius };
   const x = useSharedValue(0), y = useSharedValue(0), scale = useSharedValue(1);
-  const sx = useSharedValue(0), sy = useSharedValue(0);
+  const body = useSharedValue(restingBody);
   const held = useSharedValue(0), pulse = useSharedValue(0), time = useSharedValue(0);
   const vx = useSharedValue(0), vy = useSharedValue(0), previous = useSharedValue({ x: 0, y: 0 });
   const blur = useSharedValue({ x: 0, y: 0 });
@@ -41,10 +42,11 @@ export function HomeObject() {
   const reset = useCallback(() => {
     touch.set(null);
     cancelAnimation(idleWeight); idleWeight.set(1);
-    for (const value of [x, y, sx, sy, held, pulse, vx, vy]) { cancelAnimation(value); value.set(0); }
+    for (const value of [x, y, held, pulse, vx, vy]) { cancelAnimation(value); value.set(0); }
+    body.set(restingBody);
     cancelAnimation(scale); scale.set(1);
     previous.set({ x: 0, y: 0 }); blur.set({ x: 0, y: 0 });
-  }, [blur, held, idleWeight, previous, pulse, scale, sx, sy, touch, vx, vy, x, y]);
+  }, [blur, body, held, idleWeight, previous, pulse, scale, touch, vx, vy, x, y]);
   useEffect(() => {
     const sub = AppState.addEventListener('change', state => setForeground(state === 'active'));
     return () => sub.remove();
@@ -62,9 +64,7 @@ export function HomeObject() {
     vx.set(vx.get() + (clamp(dx / dt, -2600, 2600) - vx.get()) * factor);
     vy.set(vy.get() + (clamp(dy / dt, -2600, 2600) - vy.get()) * factor);
     blur.set({ x: clamp(vx.get() * .024, -42, 42), y: clamp(vy.get() * .024, -42, 42) });
-    const deform = 1 - Math.exp(-dt / .075);
-    sx.set(sx.get() + (clamp((Math.abs(vx.get()) - Math.abs(vy.get()) * .55) / 22000, -.035, .06) - sx.get()) * deform);
-    sy.set(sy.get() + (clamp((Math.abs(vy.get()) - Math.abs(vx.get()) * .55) / 22000, -.035, .06) - sy.get()) * deform);
+    body.set(advanceBody(body.get(), x.get(), y.get(), held.get(), dt));
     previous.set({ x: x.get(), y: y.get() });
     time.set(time.get() + dt);
   }, false);
@@ -74,8 +74,9 @@ export function HomeObject() {
   }, [focused, foreground, frame, reduced]);
   const uniforms = useDerivedValue(() => {
     const pose = fitPose({ x: x.get() + idle.get().x, y: y.get() + idle.get().y, scale: scale.get() }, bounds);
+    const pull = reduced ? { x: 0, y: 0 } : elasticPull(x.get(), y.get(), body.get(), radius * pose.scale);
     return { size: [size.width, size.height], offset: [pose.x, pose.y], radius, scale: pose.scale,
-      stretch: [sx.get(), sy.get()], time: time.get(),
+      pull: [pull.x, pull.y], time: time.get(),
       held: held.get(), pulse: pulse.get(), reduced: reduced ? 1 : 0,
       blur: reduced ? [0, 0] : [blur.get().x, blur.get().y] };
   });
@@ -117,11 +118,13 @@ export function HomeObject() {
       'worklet';
       if (touch.get()) { move(event); return; }
       const p = event.changedTouches[0];
-      if (!p || Math.hypot(p.x - size.width / 2 - x.get() - idle.get().x, p.y - size.height / 2 - y.get() - idle.get().y) > radius * scale.get() * 1.16) {
+      const pose = fitPose({ x: x.get() + idle.get().x, y: y.get() + idle.get().y, scale: scale.get() }, bounds);
+      const visibleRadius = radius * pose.scale;
+      const pull = reduced ? { x: 0, y: 0 } : elasticPull(x.get(), y.get(), body.get(), visibleRadius);
+      if (!p || !hitsBody((p.x - size.width / 2 - pose.x) / visibleRadius, (p.y - size.height / 2 - pose.y) / visibleRadius, pull)) {
         GestureStateManager.fail(event.handlerTag); return;
       }
       for (const value of [x, y, scale]) cancelAnimation(value);
-      const pose = fitPose({ x: x.get() + idle.get().x, y: y.get() + idle.get().y, scale: scale.get() }, bounds);
       // Capture the visible floating position before suspending idle motion.
       // The first drag sample starts exactly where the user touched the circle.
       cancelAnimation(idleWeight); idleWeight.set(0);

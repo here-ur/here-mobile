@@ -4,7 +4,7 @@ uniform float2 size;
 uniform float2 offset;
 uniform float radius;
 uniform float scale;
-uniform float2 stretch;
+uniform float2 pull;
 uniform float time;
 uniform float held;
 uniform float pulse;
@@ -15,7 +15,13 @@ float4 circle(float2 pixel) {
   float breath=reduced>.5 ? 0.0 : sin(time*1.35)*.012;
   float r=radius*scale*(1.0+breath+.025*pulse);
   float2 uv=(pixel-size*.5-offset)/r;
-  uv/=float2(1.0+stretch.x,1.0+stretch.y);
+  // Keep the leading edge at the dragged point. Displace the trailing edge
+  // along the spring extension and narrow the perpendicular axis to conserve area.
+  float strain=length(pull);
+  float2 axis=pull/max(strain,.00001);
+  uv+=pull;
+  float2 axial=axis*dot(uv,axis);
+  uv=axial/(1.0+strain)+(uv-axial)*(1.0+strain);
   float d=length(uv);
   float edge=1.2/r;
   float coverage=1.0-smoothstep(1.0-edge,1.0+edge,d);
@@ -28,7 +34,7 @@ float4 circle(float2 pixel) {
   return float4(color*coverage+float3(.23,.54,.7)*halo*(1.0-coverage),alpha);
 }
 half4 main(float2 pixel) {
-  float extent=radius*scale*1.6+length(blur);
+  float extent=radius*scale*(1.65+2.0*length(pull))+length(blur);
   if(length(pixel-size*.5-offset)>extent) return half4(0.0);
   if(length(blur)<.7) return half4(circle(pixel));
   // Short directional shutter blur, only while the circle is moving.
