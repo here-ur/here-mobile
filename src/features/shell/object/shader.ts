@@ -27,14 +27,11 @@ half4 main(float2 pixel) {
     float2 normal=float2(-axis.y,axis.x);
     float across=dot(uv,normal);
     float side=across-dot(contact,normal)*.8;
-    float extension=strain*exp(-contactFalloff*side*side);
-    // Displace the touched strip most at the leading rim. Solve the monotone
-    // warp analytically so the pinch stays rounded even during a fast flick.
-    float along=dot(uv,axis)+strain;
-    float chord=sqrt(max(0.0,1.0-across*across));
-    float span=max(.08,2.0*chord);
-    float reach=extension*(.58+.42*chord)*smoothstep(0.0,.35,chord);
-    along-=reach*clamp((along+chord)/(span+reach),0.0,1.0);
+    float extension=strain*(.45+.55*exp(-contactFalloff*side*side));
+    // Each parallel slice stretches around its rear pole. The inverse stays
+    // smooth through the shoulders and outside the rim used for feathering.
+    float halfReach=.5*extension;
+    float along=(dot(uv,axis)+strain-halfReach)/(1.0+halfReach);
     uv=axis*along+normal*across;
   }
   float d=length(uv);

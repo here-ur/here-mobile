@@ -40,8 +40,7 @@ export const contactFalloff = .6;
 
 type Vector = { x: number; y: number };
 
-// Inverse of a localized shear: slices near the contact move farther than
-// adjacent slices, and the leading surface moves farther than the back.
+// Match the inverse stretch in objectShader before applying the touch margin.
 export function hitsBody(dx: number, dy: number, pull: Vector, contact: Vector) {
   'worklet';
   const strain = Math.hypot(pull.x, pull.y);
@@ -50,9 +49,10 @@ export function hitsBody(dx: number, dy: number, pull: Vector, contact: Vector) 
   const along = dx * ax + dy * ay + strain;
   const across = dy * ax - dx * ay;
   const side = across - (contact.y * ax - contact.x * ay) * .8;
-  const extension = strain * Math.exp(-side * side * contactFalloff);
-  const halfChord = Math.sqrt(Math.max(0, 1.16 ** 2 - across ** 2));
-  return Math.abs(across) <= 1.16 && along >= -halfChord && along <= halfChord + extension * (.58 + .42 * halfChord);
+  const extension = strain * (.45 + .55 * Math.exp(-side * side * contactFalloff));
+  const halfReach = .5 * extension;
+  const unstretched = (along - halfReach) / (1 + halfReach);
+  return Math.hypot(unstretched, across) <= 1.16;
 }
 
 const openSpace = {x: Infinity, y: Infinity};
