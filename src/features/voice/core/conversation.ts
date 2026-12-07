@@ -53,7 +53,8 @@ export class Conversation {
     if (event.type === 'session.delegation.created') {
       const d = event.delegation as {id?: string; target?: string} | undefined;
       if (d?.target !== 'client' || typeof d.id !== 'string' || !/^[\w-]{1,200}$/.test(d.id) || this.delegationIds.has(d.id)) return;
-      this.delegationIds.add(d.id); this.delegation = d.id;
+      this.delegationIds.add(d.id); if (this.delegationIds.size > 2048) this.delegationIds.delete(this.delegationIds.values().next().value!);
+      this.work?.abort(); this.delegation = d.id;
       if (this.contextMessages().length) this.closeGate();
       this.schedule(); return;
     }
@@ -107,8 +108,8 @@ export class Conversation {
       if (this.closed || revision !== this.revision) return;
       if (this.delegation === delegation) this.delegation = undefined;
       this.gated = false; this.o.gate(false);
-      this.o.send({type: 'session.instructions.append', delegation_id: null, content: '지금 전달된 최신 사용자 맥락을 바탕으로 마지막 사용자 발언에 답하세요.'});
-      if (reply && delegation) this.o.send({type: 'session.commentary.append', delegation_id: delegation, content: reply});
+      if (!this.o.send({type: 'session.instructions.append', delegation_id: null, content: '지금 전달된 최신 사용자 맥락을 바탕으로 마지막 사용자 발언에 답하세요.'})) throw new Error('음성 연결이 끊겼어요.');
+      if (reply && delegation && !this.o.send({type: 'session.commentary.append', delegation_id: delegation, content: reply})) throw new Error('답변을 전달하지 못했어요.');
     } catch (error) {
       if (!signal.aborted && !this.closed && revision === this.revision) this.o.fail(error instanceof Error ? error.message : '답변을 준비하지 못했어요.');
     }
