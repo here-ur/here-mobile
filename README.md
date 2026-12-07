@@ -11,6 +11,11 @@ React Native + Expo 기반 앱. iOS부터 개발하고 Android는 같은 코드 
 - 타입 검사, ESLint, iOS JavaScript 번들 생성 CI
 - 로그인, API 호출, 음성, 기록, 캐릭터 애니메이션은 아직 미구현
 
+2026-12-07 설계 결정: 성격 기준·말투는 유지하고 고양이 디자인 컨셉은 폐기한다.
+현재 초기 화면과 splash의 고양이는 이전 설정용 placeholder이며 아직 교체하지 않았다.
+새 외형이 없어도 대화 기능을 개발할 수 있도록 [대화 실행 설계](docs/architecture/natural-conversation.md)와
+[정체성·표현 분리](docs/architecture/behavior-and-presentation.md)를 적용한다.
+
 ## 로컬 실행
 
 Node.js 24 LTS와 Xcode/iOS Simulator를 사용한다.

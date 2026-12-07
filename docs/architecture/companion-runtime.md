@@ -3,6 +3,9 @@
 검토일: 2026-12-07. 대상: 초기 모바일 설계와 `here-ur/here@e89ecdf` 소스.
 상태: 설계 보완. 아래 구성은 아직 구현하지 않았다.
 
+후속 사용자 결정: 성격·말투는 유지하고 고양이 디자인은 폐기한다.
+상세 계약은 [실행 설계](natural-conversation.md)와 [정체성·표현 분리](behavior-and-presentation.md)를 따른다.
+
 ## 결론
 
 인증·기록·통화 수명 관리만으로는 자연스러운 음성 동반자 경험이 완성되지 않는다.
@@ -41,7 +44,7 @@ flowchart TD
   Turn --> API[CallApiClient: 통화 자격 증명·context·delegate]
   Runtime --> Store[AccountStore: 단일 DB 쓰기 소유자]
   Runtime --> Events[순번 있는 이벤트·복귀 스냅샷]
-  Events --> Presentation[PresentationController: 자막·입·표정]
+  Events --> Presentation[PresentationController: 자막·상태·선택적 시각 반응]
   Presentation --> Screen
 ```
 
@@ -104,16 +107,16 @@ source(callId/segmentId), completeness, delivery 상태를 별도 메타데이�
 
 기존 `conversation-context.ts`, `companion-prompt.ts`, `context-maintenance.ts`, `conversation-memory.ts`를 재사용한다.
 검색·요약·톤 분석·기억 압축은 이미 존재한다. 모바일에 별도 기억 시스템을 만들지 않는다.
-다만 `companion-prompt.ts`의 `character_scaffold`는 현재 빈 문자열이다.
-캐릭터 고유 성격이 완성됐다고 가정할 수 없으며, 사용자와 합의한 성격 기준 및 버전별 대화 평가가 필요하다.
+`companion-prompt.ts`의 `character_scaffold`는 현재 빈 문자열이지만 관계·대화 원칙·금지 말투는 템플릿에 존재한다.
+사용자는 이 성격 기준과 말투를 유지하기로 했다. 빈 scaffold를 채우거나 새 성격을 만들지 않고 기존 지침을 보존·회귀 평가한다.
 
 서버 ContextEnvelope 제안:
 
-`{contextId, contextRevision, throughMessageId, personaVersion, promptVersion, consentVersion, recentMessages, summary, retrievedMemories, toneGuidance}`
+`{contextId, contextRevision, transcriptWatermark, includedMessageIds, personaVersion, promptVersion, consentVersion, recentMessages, summary, retrievedMemories, toneGuidance}`
 
 글·음성은 같은 envelope 작성기를 사용한다. 모드에 따른 표현 지침만 구분한다.
 발화 단위로 최근 대화·주제·톤을 갱신하고, 동의/기억 revision이 바뀌면 옛 context 결과를 폐기한다.
-`throughMessageId` 이후 로컬에 확정된 사용자 발화를 추가해 비동기 요약 지연으로 직전 말을 잊지 않게 한다.
+서버 저장 revision인 `transcriptWatermark`와 포함한 messageId 목록을 기준으로 이후 로컬 사용자 발화를 추가해 비동기 요약 지연으로 직전 말을 잊지 않게 한다. UUID 크기나 기기 시각으로 최신순을 추정하지 않는다.
 서버가 이미 포함한 메시지는 중복 추가하지 않는다.
 현재 context API에 없는 필드는 신규 버전 계약으로 정의하고 기존 웹 응답을 조용히 변경하지 않는다.
 
@@ -142,10 +145,10 @@ source(callId/segmentId), completeness, delivery 상태를 별도 메타데이�
 자기 목소리를 사용자 발화로 재인식하는 루프, 작은 목소리 누락, 출력 경로 변경을 QA한다.
 [Apple 오디오 경로 안내](https://developer.apple.com/documentation/avfaudio/responding-to-audio-route-changes)를 기준으로 경로 변경 사유별 동작을 나눈다.
 
-PresentationController는 실제 출력 레벨·재생 상태를 받아 입 모양·말하기 상태를 표현한다.
+PresentationController는 실제 출력 레벨·재생 상태를 받아 외형과 무관한 말하기 상태를 표현한다. 입 동기화는 해당 렌더러가 지원할 때만 사용한다.
 생성 시작이나 자막 도착을 발화 시작으로 사용하지 않는다. 음소 단위 동기화는 공급자/오디오 매핑 검증 전 보장하지 않는다.
 청취·생각 중·발화·오류·종료 상태가 서로 충돌하지 않게 우선순위를 정하고, 화면 복귀 때 현재 상태로 재동기화한다.
-캐릭터 비주얼 자체는 기존 승인 에셋을 사용한다. 모션 감소 설정에서도 대화 상태와 조작이 전달돼야 한다.
+고양이 에셋은 더 이상 새 디자인의 기준이 아니다. 외형 확정 전에는 기본 상태 표시로 검증한다. 모션 감소 설정에서도 대화 상태와 조작이 전달돼야 한다.
 
 ## 6. 네트워크 복구·통화 인증
 
@@ -172,7 +175,7 @@ Wi-Fi↔모바일망 전환은 곧바로 새 통화 생성으로 처리하지 �
 | 기록 저장 후 요약 worker 지연 | 직전 발화를 기억하며 오래된 요약을 최신 사실로 우선하지 않음 |
 | 기억 정정/삭제 중 대화 | 오래된 context 응답·Outbox가 내용을 되살리지 않음 |
 | Wi-Fi 전환·credential 응답 유실 | 동일 세션 복구 또는 명시적 종료, 중복 생성 없음 |
-| 스피커·헤드폰·Bluetooth | 자기 출력 재인식·예상하지 않은 출력·음성과 입 모양 불일치 없음 |
+| 스피커·헤드폰·Bluetooth | 자기 출력 재인식·예상하지 않은 출력·음성과 화면 상태 불일치 없음 |
 
 먼저 네이티브 기술 검증에서 잠금 구분, 배경 새 발화, 재생 차단, 이벤트 식별, 저장소 소유권을 확인한다.
 그 결과로 공급자 어댑터 계약을 고정하고, 서버의 맥락/기록/종료/credential 계약을 보완한다.

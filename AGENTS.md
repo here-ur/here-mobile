@@ -3,11 +3,12 @@ This is an Expo/React Native mobile application. Prioritize mobile-first pattern
 ## Here mobile scope
 
 - This is the standalone `here-mobile` repository. Install at the repository root with `npm ci`. The Next.js web app and backend remain in the separate `here-ur/here` repository.
-- Native screens use React Native and Expo Router. Do not copy Framework7, DOM or CSS components from the web app. Preserve the approved artwork and measured designs when porting real screens.
+- Native screens use React Native and Expo Router. Do not copy Framework7, DOM or CSS components from the web app. Preserve measured designs when porting approved screens. The cat visual concept was retired on 2026-12-07; do not treat cat artwork as the approved direction for new screens.
+- Preserve the existing personality, relationship and speech-style instructions. Keep behavior identity, voice profile and visual presentation independent; do not invent a replacement personality or visual concept. Follow `docs/architecture/behavior-and-presentation.md` and `natural-conversation.md` for the current design contracts.
 - Keep the existing web server and API contracts. Provider API keys stay on the server. `app.config.ts` and its `extra` values are public.
 - Start from the development environment. Do not change the deployed app, production database, or submit a store build as part of local setup.
 - `ios/` and `android/` are generated and ignored. Local simulator builds are supported with `npm run ios`; EAS is for subsequent shared builds and distribution.
-- `assets/cat.png` is copied unchanged from `here-ur/here` at commit `e89ecdf`, path `public/home/main-cat.png`. `assets/icon.png` is still the Expo template icon and must be replaced before store submission.
+- `assets/cat.png` is a legacy setup placeholder copied unchanged from `here-ur/here` at commit `e89ecdf`, path `public/home/main-cat.png`. The current welcome screen and splash still reference it; removing those references is a pending implementation task, not completed by the architecture docs. `assets/icon.png` is still the Expo template icon and must be replaced before store submission.
 
 ## Expo has changed — do not trust your training data
 
