@@ -64,6 +64,6 @@ test('home material compiles with the Skia runtime shader compiler', async () =>
 test('a diagonal stretch can be grabbed along its tail', async () => {
   const { hitsBody } = await import('../src/features/shell/object/elasticity.ts');
   const pull = { x: .3, y: .3 };
-  assert.ok(hitsBody(-1.2, -1.2, pull));
-  assert.ok(!hitsBody(.7, -.7, pull));
+  assert.ok(hitsBody(-1.05, -1.05, pull, { x: 0, y: 0 }));
+  assert.ok(!hitsBody(.95, -.95, pull, { x: 0, y: 0 }));
 });

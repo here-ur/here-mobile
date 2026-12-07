@@ -13,7 +13,7 @@ const material = (() => {
   if (!effect) throw new Error('Home object shader could not compile');
   return effect;
 })();
-const spring = { stiffness: 48, damping: 10, mass: 1 };
+const spring = { stiffness: 100, damping: 7.8, mass: 1 };
 type Touch = { grip: Grip; pose: Pose; moved: boolean; pinched: boolean; at: number; lastAt: number; vx: number; vy: number };
 function points(event: GestureTouchEvent) {
   'worklet';
@@ -30,6 +30,8 @@ export function HomeObject() {
   const bounds = { ...size, radius };
   const x = useSharedValue(0), y = useSharedValue(0), scale = useSharedValue(1);
   const body = useSharedValue(restingBody);
+  const contact = useSharedValue({ x: 0, y: 0 });
+  const returning = useSharedValue(false);
   const held = useSharedValue(0), pulse = useSharedValue(0), time = useSharedValue(0);
   const vx = useSharedValue(0), vy = useSharedValue(0), previous = useSharedValue({ x: 0, y: 0 });
   const blur = useSharedValue({ x: 0, y: 0 });
@@ -41,12 +43,13 @@ export function HomeObject() {
   });
   const reset = useCallback(() => {
     touch.set(null);
+    returning.set(false);
     cancelAnimation(idleWeight); idleWeight.set(1);
     for (const value of [x, y, held, pulse, vx, vy]) { cancelAnimation(value); value.set(0); }
     body.set(restingBody);
     cancelAnimation(scale); scale.set(1);
     previous.set({ x: 0, y: 0 }); blur.set({ x: 0, y: 0 });
-  }, [blur, body, held, idleWeight, previous, pulse, scale, touch, vx, vy, x, y]);
+  }, [blur, body, held, idleWeight, previous, pulse, returning, scale, touch, vx, vy, x, y]);
   useEffect(() => {
     const sub = AppState.addEventListener('change', state => setForeground(state === 'active'));
     return () => sub.remove();
@@ -54,9 +57,22 @@ export function HomeObject() {
   useEffect(() => { if (!focused || !foreground) reset(); }, [focused, foreground, reset]);
   useEffect(() => reset(), [size.width, size.height, reset]);
 
+  function returnHome(speedX: number, speedY: number) {
+    'worklet';
+    held.set(withTiming(0, { duration: 110 }));
+    idleWeight.set(withTiming(1, { duration: 900 }));
+    x.set(reduced ? 0 : withSpring(0, { ...spring, velocity: speedX }));
+    y.set(reduced ? 0 : withSpring(0, { ...spring, velocity: speedY }));
+  }
   // Touch samples, inertia, deformation and shutter blur all stay on the UI runtime.
   // No React renders, JS responders or restarted timing animations during dragging.
   const frame = useFrameCallback(info => {
+    const current = touch.get();
+    if (current?.moved && !returning.get() && Date.now() - current.lastAt >= 850) {
+      returning.set(true);
+      returnHome(0, 0);
+    }
+    if (reduced) return;
     const dt = clamp((info.timeSincePreviousFrame ?? 16) / 1000, .004, .032);
     const factor = 1 - Math.exp(-dt / .035);
     const last = previous.get();
@@ -69,14 +85,14 @@ export function HomeObject() {
     time.set(time.get() + dt);
   }, false);
   useEffect(() => {
-    frame.setActive(focused && foreground && !reduced);
+    frame.setActive(focused && foreground);
     return () => frame.setActive(false);
-  }, [focused, foreground, frame, reduced]);
+  }, [focused, foreground, frame]);
   const uniforms = useDerivedValue(() => {
     const pose = fitPose({ x: x.get() + idle.get().x, y: y.get() + idle.get().y, scale: scale.get() }, bounds);
     const pull = reduced ? { x: 0, y: 0 } : elasticPull(x.get(), y.get(), body.get(), radius * pose.scale);
     return { size: [size.width, size.height], offset: [pose.x, pose.y], radius, scale: pose.scale,
-      pull: [pull.x, pull.y], time: time.get(),
+      pull: [pull.x, pull.y], contact: [contact.get().x, contact.get().y], time: time.get(),
       held: held.get(), pulse: pulse.get(), reduced: reduced ? 1 : 0,
       blur: reduced ? [0, 0] : [blur.get().x, blur.get().y] };
   });
@@ -89,6 +105,14 @@ export function HomeObject() {
     'worklet';
     const current = touch.get();
     if (!current || !event.allTouches.length) return;
+    if (returning.get()) {
+      cancelAnimation(x); cancelAnimation(y);
+      const pose = fitPose({ x: x.get() + idle.get().x, y: y.get() + idle.get().y, scale: scale.get() }, bounds);
+      x.set(pose.x); y.set(pose.y); idleWeight.set(0); held.set(1);
+      returning.set(false);
+      touch.set({ ...current, pose, grip: grip(points(event), pose), lastAt: Date.now(), vx: 0, vy: 0 });
+      return;
+    }
     const next = moveGrip(current.grip, points(event), current.pose, bounds);
     const now = Date.now(), dt = Math.max(4, now - current.lastAt);
     const dx = next.pose.x - current.pose.x, dy = next.pose.y - current.pose.y;
@@ -103,11 +127,9 @@ export function HomeObject() {
     const current = touch.get();
     if (!current) return;
     touch.set(null);
-    held.set(withTiming(0, { duration: 140 }));
-    idleWeight.set(withTiming(1, { duration: 900 }));
+    if (returning.get()) { returning.set(false); return; }
     const fresh = Date.now() - current.lastAt < 80 && !cancelled;
-    x.set(reduced ? 0 : withSpring(0, { ...spring, velocity: fresh ? current.vx * .65 : 0 }));
-    y.set(reduced ? 0 : withSpring(0, { ...spring, velocity: fresh ? current.vy * .65 : 0 }));
+    returnHome(fresh ? current.vx * .78 : 0, fresh ? current.vy * .78 : 0);
     if (!cancelled && !current.moved && !current.pinched && Date.now() - current.at < 450) react();
   }
   const gesture = useManualGesture({
@@ -121,9 +143,10 @@ export function HomeObject() {
       const pose = fitPose({ x: x.get() + idle.get().x, y: y.get() + idle.get().y, scale: scale.get() }, bounds);
       const visibleRadius = radius * pose.scale;
       const pull = reduced ? { x: 0, y: 0 } : elasticPull(x.get(), y.get(), body.get(), visibleRadius);
-      if (!p || !hitsBody((p.x - size.width / 2 - pose.x) / visibleRadius, (p.y - size.height / 2 - pose.y) / visibleRadius, pull)) {
+      if (!p || !hitsBody((p.x - size.width / 2 - pose.x) / visibleRadius, (p.y - size.height / 2 - pose.y) / visibleRadius, pull, contact.get())) {
         GestureStateManager.fail(event.handlerTag); return;
       }
+      contact.set({ x: clamp((p.x - size.width / 2 - pose.x) / visibleRadius, -1, 1), y: clamp((p.y - size.height / 2 - pose.y) / visibleRadius, -1, 1) });
       for (const value of [x, y, scale]) cancelAnimation(value);
       // Capture the visible floating position before suspending idle motion.
       // The first drag sample starts exactly where the user touched the circle.

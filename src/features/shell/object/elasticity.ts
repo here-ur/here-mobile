@@ -6,12 +6,12 @@ export function advanceBody(body: typeof restingBody, x: number, y: number, held
   'worklet';
   const { vx, vy } = body;
   let speedX = vx, speedY = vy, bodyX = body.x, bodyY = body.y;
-  const targetFraction = 1 - .28 * held;
+  const targetFraction = 1 - .46 * held;
   const steps = Math.max(1, Math.ceil(seconds * 120));
   const dt = seconds / steps;
   for (let i = 0; i < steps; i++) {
-    speedX += ((x * targetFraction - bodyX) * 185 - speedX * 17) * dt;
-    speedY += ((y * targetFraction - bodyY) * 185 - speedY * 17) * dt;
+    speedX += ((x * targetFraction - bodyX) * 150 - speedX * 12) * dt;
+    speedY += ((y * targetFraction - bodyY) * 150 - speedY * 12) * dt;
     bodyX += speedX * dt;
     bodyY += speedY * dt;
   }
@@ -22,17 +22,23 @@ export function elasticPull(x: number, y: number, body: typeof restingBody, radi
   'worklet';
   const dx = (x - body.x) / radius, dy = (y - body.y) / radius;
   const distance = Math.hypot(dx, dy);
-  const gain = .63 / (.82 + distance);
+  const gain = 1.22 / (.85 + distance);
   return { x: dx * gain, y: dy * gain };
 }
 
-// Invert the shader's area-preserving stretch so the trailing edge is grabbable.
-export function hitsBody(dx: number, dy: number, pull: { x: number; y: number }) {
+type Vector = { x: number; y: number };
+
+// Inverse of a localized shear: slices near the contact move farther than
+// adjacent slices, and the leading surface moves farther than the back.
+export function hitsBody(dx: number, dy: number, pull: Vector, contact: Vector) {
   'worklet';
   const strain = Math.hypot(pull.x, pull.y);
   if (strain < .00001) return Math.hypot(dx, dy) <= 1.16;
   const ax = pull.x / strain, ay = pull.y / strain;
-  const along = (dx * ax + dy * ay + strain) / (1 + strain);
-  const across = (dy * ax - dx * ay) * (1 + strain);
-  return Math.hypot(along, across) <= 1.16;
+  const along = dx * ax + dy * ay + strain;
+  const across = dy * ax - dx * ay;
+  const side = across - (contact.y * ax - contact.x * ay) * .8;
+  const extension = strain * Math.exp(-side * side * 3.1);
+  const halfChord = Math.sqrt(Math.max(0, 1.16 ** 2 - across ** 2));
+  return Math.abs(across) <= 1.16 && along >= -halfChord && along <= halfChord + extension * (.58 + .42 * halfChord);
 }

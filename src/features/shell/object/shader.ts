@@ -5,6 +5,7 @@ uniform float2 offset;
 uniform float radius;
 uniform float scale;
 uniform float2 pull;
+uniform float2 contact;
 uniform float time;
 uniform float held;
 uniform float pulse;
@@ -15,13 +16,22 @@ float4 circle(float2 pixel) {
   float breath=reduced>.5 ? 0.0 : sin(time*1.35)*.012;
   float r=radius*scale*(1.0+breath+.025*pulse);
   float2 uv=(pixel-size*.5-offset)/r;
-  // Keep the leading edge at the dragged point. Displace the trailing edge
-  // along the spring extension and narrow the perpendicular axis to conserve area.
   float strain=length(pull);
-  float2 axis=pull/max(strain,.00001);
-  uv+=pull;
-  float2 axial=axis*dot(uv,axis);
-  uv=axial/(1.0+strain)+(uv-axial)*(1.0+strain);
+  if(strain>.00001) {
+    float2 axis=pull/strain;
+    float2 normal=float2(-axis.y,axis.x);
+    float across=dot(uv,normal);
+    float side=across-dot(contact,normal)*.8;
+    float extension=strain*exp(-3.1*side*side);
+    // Displace the touched strip most at the leading rim. Solve the monotone
+    // warp analytically so the pinch stays rounded even during a fast flick.
+    float along=dot(uv,axis)+strain;
+    float chord=sqrt(max(0.0,1.0-across*across));
+    float span=max(.08,2.0*chord);
+    float reach=extension*(.58+.42*chord)*smoothstep(0.0,.35,chord);
+    along-=reach*clamp((along+chord)/(span+reach),0.0,1.0);
+    uv=axis*along+normal*across;
+  }
   float d=length(uv);
   float edge=1.2/r;
   float coverage=1.0-smoothstep(1.0-edge,1.0+edge,d);
