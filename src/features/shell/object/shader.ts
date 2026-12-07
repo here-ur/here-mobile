@@ -5,6 +5,7 @@ uniform float2 offset;
 uniform float radius;
 uniform float scale;
 uniform float2 pull;
+uniform float2 wallScale;
 uniform float2 contact;
 uniform float contactFalloff;
 uniform float time;
@@ -19,7 +20,7 @@ half4 main(float2 pixel) {
   if(length(pixel-size*.5-offset)>extent) return half4(0.0);
   float breath=reduced>.5 ? 0.0 : sin(time*1.35)*.012;
   float r=radius*scale*(1.0+breath+.025*pulse);
-  float2 uv=(pixel-size*.5-offset)/r;
+  float2 uv=(pixel-size*.5-offset)/(r*wallScale);
   float strain=length(pull);
   if(strain>.00001) {
     float2 axis=pull/strain;

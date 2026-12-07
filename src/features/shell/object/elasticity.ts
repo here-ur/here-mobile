@@ -55,45 +55,78 @@ export function hitsBody(dx: number, dy: number, pull: Vector, contact: Vector) 
   return Math.abs(across) <= 1.16 && along >= -halfChord && along <= halfChord + extension * (.58 + .42 * halfChord);
 }
 
-// The spring can coast past its target. Compress the last part of the visible
-// range continuously so the silhouette never sits on a hard clamp mid-flight.
-export function rubberBand(position: number, limit: number) {
+const openSpace = {x: Infinity, y: Infinity};
+
+function stepAgainstWall(position: number, velocity: number, destination: number, limit: number,
+  radius: number, squash: number, pending: number, dragging: boolean, frequency: number, damping: number, dt: number) {
   'worklet';
-  if (limit <= 0) return 0;
-  const margin = Math.min(28, limit * .25);
-  const excess = Math.abs(position) - (limit - margin);
-  if (excess <= 0) return position;
-  return Math.sign(position) * (limit - margin * margin / (margin + excess));
+  const side = Math.sign(destination);
+  const pressure = dragging ? Math.max(0, Math.abs(destination) - limit) : 0;
+  const touching = pressure > 0 && side * position >= limit - .5;
+  const spring = springStep(position, velocity, touching ? side * limit : destination, frequency, damping, dt);
+  let compression = squash * Math.exp(-dt * 10);
+  if (touching) {
+    const load = side * Math.min(.27, pressure / radius * .8);
+    compression += (load - compression) * (1 - Math.exp(-dt * 35));
+  }
+  const wall = Math.sign(spring.position);
+  if (Math.abs(spring.position) < limit || spring.velocity * wall <= 0) {
+    return {position: Math.max(-limit, Math.min(limit, spring.position)), velocity: spring.velocity, compression, pending, destination};
+  }
+
+  const speed = Math.abs(spring.velocity);
+  const impact = Math.min(.29, speed / (radius * 38));
+  compression = wall * Math.max(impact, Math.max(0, wall * compression));
+  // A held finger keeps pressure on the wall. A free ball converts the stored
+  // compression back into velocity and settles on the inward side of contact.
+  const kick = dragging ? (touching || speed < 60 ? 0 : speed * .45)
+    : Math.min(radius * 20, Math.max((speed + wall * pending) * .84, wall * squash * radius * 33));
+  const rebound = -wall * kick;
+  return {position: wall * limit, velocity: rebound, compression, pending: 0,
+    destination: dragging ? destination : Math.max(-limit, Math.min(limit, wall * limit + rebound * .16))};
 }
 
-export const restingMotion = { ...restingBody, remainingImpulse: {x: 0, y: 0}, body: restingBody, roll: {position: 0, velocity: 0}, time: 0 };
+export const restingMotion = { ...restingBody, remainingImpulse: origin, body: restingBody,
+  roll: {position: 0, velocity: 0}, squash: origin, landing: null as Vector | null, time: 0 };
 
 export function advanceMotion(previous: typeof restingMotion, target: Vector | null,
-  held: number, contact: Vector, radius: number, elapsed: number, landing: Vector | null = null, grabbedAt = origin) {
+  held: number, contact: Vector, radius: number, elapsed: number, landing: Vector | null = null, grabbedAt = origin, limits = openSpace) {
   'worklet';
   // A moving hand loads the spring. Releasing removes that load, preserving
   // the center, deformation and velocity even when the user grabs it again.
   const steps = Math.max(1, Math.ceil(elapsed * 120));
   const dt = elapsed / steps;
-  const destination = target ?? landing ?? origin;
+  let destination = target ?? landing ?? origin;
   const frequency = target ? 46 : landing ? 13 : 6.8;
   const damping = target ? .88 : landing ? .85 : .71;
-  let {x, y, vx, vy, body, roll, remainingImpulse} = previous;
+  let {x, y, vx, vy, body, roll, remainingImpulse, squash} = previous;
   const impulseFraction = -Math.expm1(-dt / .032);
   for (let i = 0; i < steps; i++) {
     // Deliver any velocity the last touch sample added between display frames.
     // Spreading it over a short interval keeps the hand-off continuous.
     const dx = remainingImpulse.x * impulseFraction, dy = remainingImpulse.y * impulseFraction;
     remainingImpulse = {x: remainingImpulse.x - dx, y: remainingImpulse.y - dy};
-    const horizontal = springStep(x, vx + dx, destination.x, frequency, damping, dt);
-    const vertical = springStep(y, vy + dy, destination.y, frequency, damping, dt);
+    const horizontal = stepAgainstWall(x, vx + dx, destination.x, limits.x, radius, squash.x, remainingImpulse.x, !!target, frequency, damping, dt);
+    const vertical = stepAgainstWall(y, vy + dy, destination.y, limits.y, radius, squash.y, remainingImpulse.y, !!target, frequency, damping, dt);
     x = horizontal.position; y = vertical.position;
     vx = horizontal.velocity; vy = vertical.velocity;
+    remainingImpulse = {x: horizontal.pending, y: vertical.pending};
+    squash = {x: horizontal.compression, y: vertical.compression};
+    if (landing && !target) destination = {x: horizontal.destination, y: vertical.destination};
     body = advanceBody(body, x, y, held, dt, grabbedAt);
     const torque = (contact.x * vy - contact.y * vx) / radius;
     roll = springStep(roll.position, roll.velocity, Math.max(-.52, Math.min(.52, torque * .12)), 13, .65, dt);
   }
-  return {x, y, vx, vy, remainingImpulse, body, roll, time: previous.time + elapsed};
+  return {x, y, vx, vy, remainingImpulse, body, roll, squash, landing: landing && destination, time: previous.time + elapsed};
+}
+
+// Keep ordinary placement close to the fingers. A flick with enough momentum
+// to reach a wall needs an unconstrained target until the collision is solved.
+export function throwTarget(position: number, speed: number, limit: number) {
+  'worklet';
+  const coast = position + speed * .12;
+  if (Math.abs(coast) >= limit && Math.sign(coast) === Math.sign(speed)) return coast;
+  return position + Math.max(-36, Math.min(36, speed * .05));
 }
 
 export function releaseImpulse(finger: Vector, motion: typeof restingMotion, ageMs: number) {

@@ -7,11 +7,13 @@ export function clamp(value: number, min: number, max: number) {
   'worklet';
   return Math.max(min, Math.min(max, value));
 }
-export function fitPose(pose: Pose, bounds: Bounds): Pose {
+export function fitPose(pose: Pose, bounds: Bounds, allowPressure = false): Pose {
   'worklet';
   const maxScale = Math.max(.7, Math.min(2.8, (bounds.width - 32) / (bounds.radius * 2), (bounds.height - 32) / (bounds.radius * 2)));
   const scale = clamp(pose.scale, .7, maxScale);
-  const edge = bounds.radius * scale + 16;
+  const radius = bounds.radius * scale;
+  // Keep a small amount of finger travel outside the wall to load the surface.
+  const edge = allowPressure ? radius * .65 : radius;
   const limitX = Math.max(0, bounds.width / 2 - edge);
   const limitY = Math.max(0, bounds.height / 2 - edge);
   return { x: clamp(pose.x, -limitX, limitX), y: clamp(pose.y, -limitY, limitY), scale };
@@ -41,6 +43,6 @@ export function moveGrip(previous: Grip, points: readonly Point[], pose: Pose, b
       x: previous.pose.x + next.x - previous.x,
       y: previous.pose.y + next.y - previous.y,
       scale: previous.distance > 8 ? previous.pose.scale * next.distance / previous.distance : previous.pose.scale,
-    }, bounds),
+    }, bounds, true),
   };
 }

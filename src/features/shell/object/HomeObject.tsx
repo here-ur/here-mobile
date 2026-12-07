@@ -5,7 +5,7 @@ import { Canvas, Rect, Shader, Skia } from '@shopify/react-native-skia';
 import { GestureDetector, GestureStateManager, useManualGesture, type GestureTouchEvent } from 'react-native-gesture-handler';
 import { cancelAnimation, useDerivedValue, useFrameCallback, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import { clamp, fitPose, grip, moveGrip, type Grip, type Pose } from './interaction';
-import { advanceMotion, contactFalloff, elasticPull, hitsBody, isRestingAt, placementIdleMs, releaseImpulse, restingMotion, rubberBand } from './elasticity';
+import { advanceMotion, contactFalloff, elasticPull, hitsBody, isRestingAt, placementIdleMs, releaseImpulse, restingMotion, throwTarget } from './elasticity';
 import { objectShader } from './shader';
 
 const material = (() => {
@@ -30,7 +30,6 @@ export function HomeObject() {
   const motion = useSharedValue(restingMotion);
   const scale = useSharedValue(1);
   const contact = useSharedValue({ x: 0, y: 0 });
-  const landing = useSharedValue<{x: number; y: number} | null>(null);
   const settledAt = useSharedValue<number | null>(null);
   const grabbedAt = useSharedValue({x: 0, y: 0});
   const held = useSharedValue(0), pulse = useSharedValue(0);
@@ -42,12 +41,12 @@ export function HomeObject() {
   });
   const reset = useCallback(() => {
     touch.set(null);
-    landing.set(null); settledAt.set(null);
+    settledAt.set(null);
     cancelAnimation(idleWeight); idleWeight.set(1);
     for (const value of [held, pulse]) { cancelAnimation(value); value.set(0); }
     motion.set(restingMotion);
     cancelAnimation(scale); scale.set(1);
-  }, [held, idleWeight, motion, pulse, landing, settledAt, scale, touch]);
+  }, [held, idleWeight, motion, pulse, settledAt, scale, touch]);
   useEffect(() => {
     const sub = AppState.addEventListener('change', state => setForeground(state === 'active'));
     return () => sub.remove();
@@ -57,20 +56,22 @@ export function HomeObject() {
 
   const frame = useFrameCallback(info => {
     const current = touch.get();
-    let rest = landing.get();
     const m = motion.get();
+    let rest = m.landing;
     if (!current && rest && isRestingAt(m, rest)) {
       const since = settledAt.get();
       if (since === null) settledAt.set(info.timestamp);
       else if (info.timestamp - since >= placementIdleMs) {
         rest = null;
-        landing.set(null); settledAt.set(null);
+        settledAt.set(null);
         if (reduced) motion.set(restingMotion);
       }
     }
     if (reduced) return;
     const dt = clamp((info.timeSincePreviousFrame ?? 0) / 1000, 0, .1);
-    motion.set(advanceMotion(m, current?.pose ?? null, held.get(), contact.get(), radius * scale.get(), dt, rest, grabbedAt.get()));
+    const r = radius * scale.get();
+    const limits = {x: Math.max(0, size.width / 2 - r), y: Math.max(0, size.height / 2 - r)};
+    motion.set(advanceMotion(m, current?.pose ?? null, held.get(), contact.get(), r, dt, rest, grabbedAt.get(), limits));
   }, false);
   useEffect(() => {
     frame.setActive(focused && foreground);
@@ -79,16 +80,23 @@ export function HomeObject() {
   const geometry = useDerivedValue(() => {
     const m = motion.get();
     const r = radius * scale.get();
-    const centerX = rubberBand(m.x + idle.get().x, size.width / 2 - r - 16);
-    const centerY = rubberBand(m.y + idle.get().y, size.height / 2 - r - 16);
+    const sx = 1 - Math.abs(m.squash.x) + .48 * Math.abs(m.squash.y);
+    const sy = 1 - Math.abs(m.squash.y) + .48 * Math.abs(m.squash.x);
+    const limitX = Math.max(0, size.width / 2 - r * sx);
+    const limitY = Math.max(0, size.height / 2 - r * sy);
+    const centerX = clamp(m.x + idle.get().x + r * m.squash.x, -limitX, limitX);
+    const centerY = clamp(m.y + idle.get().y + r * m.squash.y, -limitY, limitY);
     const pull = reduced ? {x: 0, y: 0} : elasticPull(m.x, m.y, m.body, r);
-    return {centerX, centerY, pull, r};
+    // Close to a wall the contact squash takes over from the trailing drag shape.
+    const clearance = Math.min(limitX - Math.abs(centerX), limitY - Math.abs(centerY));
+    const gain = clamp(clearance / (.5 * r), 0, 1);
+    return {centerX, centerY, sx, sy, pull: {x: pull.x * gain, y: pull.y * gain}, r};
   });
   const uniforms = useDerivedValue(() => {
-    const {centerX, centerY, pull} = geometry.get();
+    const {centerX, centerY, pull, sx, sy} = geometry.get();
     const m = motion.get();
     return {size: [size.width, size.height], offset: [centerX, centerY], radius, scale: scale.get(),
-      pull: [pull.x, pull.y], contactFalloff, roll: m.roll.position, contact: [contact.get().x, contact.get().y], time: m.time,
+      wallScale: [sx, sy], pull: [pull.x, pull.y], contactFalloff, roll: m.roll.position, contact: [contact.get().x, contact.get().y], time: m.time,
       held: held.get(), pulse: pulse.get(), reduced: reduced ? 1 : 0,
       blur: [clamp(m.vx * .012, -20, 20), clamp(m.vy * .012, -20, 20)]};
   });
@@ -101,7 +109,7 @@ export function HomeObject() {
     'worklet';
     const m = motion.get(), drift = idle.get();
     const pose = {x: m.x + drift.x, y: m.y + drift.y, scale: scale.get()};
-    motion.set({...m, x: pose.x, y: pose.y, remainingImpulse: {x: 0, y: 0}, body: {...m.body, x: m.body.x + drift.x, y: m.body.y + drift.y}});
+    motion.set({...m, x: pose.x, y: pose.y, landing: null, remainingImpulse: {x: 0, y: 0}, body: {...m.body, x: m.body.x + drift.x, y: m.body.y + drift.y}});
     cancelAnimation(idleWeight); idleWeight.set(0);
     return pose;
   }
@@ -125,7 +133,7 @@ export function HomeObject() {
     touch.set({ ...current, velocity, grip: next.grip, pose: next.pose, lastAt: now,
       moved: current.moved || Math.hypot(next.pose.x - current.grip.pose.x, next.pose.y - current.grip.pose.y) > 5,
       pinched: current.pinched || event.numberOfTouches > 1 });
-    if (reduced) motion.set({...restingMotion, x: next.pose.x, y: next.pose.y});
+    if (reduced) { const safe = fitPose(next.pose, bounds); motion.set({...restingMotion, x: safe.x, y: safe.y}); }
     scale.set(next.pose.scale);
   }
   function finish(cancelled: boolean) {
@@ -135,17 +143,18 @@ export function HomeObject() {
     touch.set(null);
     const age = Date.now() - current.lastAt;
     const glide = !reduced && !cancelled && current.moved && !current.pinched;
-    const lead = glide ? .05 * Math.exp(-age / 45) : 0;
-    const rest = fitPose({
-      x: current.pose.x + clamp(current.velocity.x * lead, -36, 36),
-      y: current.pose.y + clamp(current.velocity.y * lead, -36, 36),
+    const freshness = glide ? Math.exp(-age / 45) : 0;
+    const r = radius * current.pose.scale;
+    const projected = {
+      x: throwTarget(current.pose.x, current.velocity.x * freshness, size.width / 2 - r),
+      y: throwTarget(current.pose.y, current.velocity.y * freshness, size.height / 2 - r),
       scale: current.pose.scale,
-    }, bounds);
-    landing.set({x: rest.x, y: rest.y});
+    };
+    const rest = reduced ? fitPose(projected, bounds) : projected;
     settledAt.set(null);
     const m = motion.get();
-    if (reduced) motion.set({...restingMotion, x: rest.x, y: rest.y});
-    else if (glide) motion.set({...m, remainingImpulse: releaseImpulse(current.velocity, m, age)});
+    if (reduced) motion.set({...restingMotion, x: rest.x, y: rest.y, landing: rest});
+    else motion.set({...m, landing: rest, remainingImpulse: glide ? releaseImpulse(current.velocity, m, age) : {x: 0, y: 0}});
     held.set(withTiming(0, {duration: 110}));
     idleWeight.set(withTiming(1, {duration: 900}));
     if (!cancelled && !current.moved && !current.pinched && Date.now() - current.at < 450) react();
@@ -158,15 +167,15 @@ export function HomeObject() {
       'worklet';
       if (touch.get()) { move(event); return; }
       const p = event.changedTouches[0];
-      const {centerX, centerY, r, pull} = geometry.get();
+      const {centerX, centerY, r, pull, sx, sy} = geometry.get();
       if (!p) { GestureStateManager.fail(event.handlerTag); return; }
-      const dx = (p.x - size.width / 2 - centerX) / r;
-      const dy = (p.y - size.height / 2 - centerY) / r;
+      const dx = (p.x - size.width / 2 - centerX) / (r * sx);
+      const dy = (p.y - size.height / 2 - centerY) / (r * sy);
       if (!hitsBody(dx, dy, pull, contact.get())) { GestureStateManager.fail(event.handlerTag); return; }
       contact.set(withTiming({x: clamp(dx, -1, 1), y: clamp(dy, -1, 1)}, {duration: reduced ? 0 : 70}));
       cancelAnimation(scale);
       const pose = catchPose();
-      landing.set(null); settledAt.set(null); grabbedAt.set({x: pose.x, y: pose.y});
+      settledAt.set(null); grabbedAt.set({x: pose.x, y: pose.y});
       const now = Date.now();
       touch.set({ velocity: {x: 0, y: 0}, grip: grip(points(event), pose), pose, moved: false, pinched: event.numberOfTouches > 1, at: now, lastAt: now });
       held.set(withTiming(1, { duration: 90 }));

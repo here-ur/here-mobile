@@ -16,8 +16,8 @@ test('home object remains reachable during extreme drag and pinch on small scree
       const radius = Math.min(width * .162, height * .28);
       for (const scale of [.01, 1, 100]) {
         const pose = fitPose({ x: 10000, y: -10000, scale }, { width, height, radius });
-        assert.ok(Math.abs(pose.x) + radius * pose.scale <= width / 2 - 15.99);
-        assert.ok(Math.abs(pose.y) + radius * pose.scale <= height / 2 - 15.99);
+        assert.ok(Math.abs(pose.x) + radius * pose.scale <= width / 2 + .01);
+        assert.ok(Math.abs(pose.y) + radius * pose.scale <= height / 2 + .01);
         assert.ok(pose.scale >= .7 && pose.scale <= 2.8);
       }
     }
@@ -100,13 +100,52 @@ test('flick carries the last touch velocity into flight; a paused drag returns f
   assert.ok(Math.abs(fast.x) < .01 && Math.abs(fast.vx) < .01);
 });
 
-test('edge resistance keeps moving beyond the nominal boundary without a hard stop', async () => {
-  const { rubberBand } = await import('../src/features/shell/object/elasticity.ts');
-  const samples = [0, 60, 90, 100, 110, 130, 200].map(x => rubberBand(x, 100));
-  assert.equal(samples[1], 60);
-  assert.ok(samples.every((x, i) => x < 100 && (!i || x > samples[i-1])));
-  assert.equal(rubberBand(-130, 100), -rubberBand(130, 100));
-  assert.equal(rubberBand(90, 0), 0);
+test('an impact reverses only the normal speed and redirects the landing inside the stage', async () => {
+  const {advanceMotion, restingMotion} = await import('../src/features/shell/object/elasticity.ts');
+  const limits = {x: 130, y: 180};
+  for (const sign of [-1, 1]) {
+    const start = {...restingMotion, x: sign * 129, vx: sign * 850, vy: 100};
+    const hit = advanceMotion(start, null, 0, origin, 65, 1/120, {x: sign * 160, y: 50}, origin, limits);
+    assert.equal(hit.x, sign * limits.x);
+    assert.ok(hit.vx * sign < -450 && hit.vy > 0);
+    assert.ok(hit.squash.x * sign > .1 && hit.squash.y === 0);
+    assert.ok(hit.landing && hit.landing.x * sign < limits.x - 40);
+  }
+});
+
+test('a faster throw from the same spot reaches the wall and rebounds farther', async () => {
+  const {advanceMotion, restingMotion, throwTarget} = await import('../src/features/shell/object/elasticity.ts');
+  const limits = {x: 132, y: 170};
+  function settle(speed: number) {
+    let m = {...restingMotion, x: 78, vx: speed};
+    let landing = {x: throwTarget(m.x, speed, limits.x), y: 0};
+    let hit = false;
+    for (let i = 0; i < 240; i++) {
+      m = advanceMotion(m, null, 0, origin, 65, 1/120, landing, origin, limits);
+      landing = m.landing!;
+      hit ||= m.squash.x > .01;
+    }
+    return {hit, x: m.x};
+  }
+  assert.equal(settle(100).hit, false);
+  const soft = settle(520), fast = settle(1200);
+  assert.ok(soft.hit && fast.hit && soft.x - fast.x > 25);
+});
+
+test('pressing into a corner stores compression on both walls and rebounds once on release', async () => {
+  const {advanceMotion, isRestingAt, restingMotion} = await import('../src/features/shell/object/elasticity.ts');
+  const limits = {x: 120, y: 170}, finger = {x: 140, y: -190};
+  let m = restingMotion;
+  for (let i=0; i<120; i++) m = advanceMotion(m, finger, 1, origin, 65, 1/60, null, origin, limits);
+  assert.ok(m.squash.x > .15 && m.squash.y < -.15);
+  m = advanceMotion(m, null, 0, origin, 65, 1/60, finger, origin, limits);
+  assert.ok(m.vx < 0 && m.vy > 0);
+  for (let i=0; i<120; i++) {
+    m = advanceMotion(m, null, 0, origin, 65, 1/60, m.landing, origin, limits);
+    assert.ok(Math.abs(m.x) <= limits.x && Math.abs(m.y) <= limits.y);
+  }
+  assert.ok(m.landing && isRestingAt(m, m.landing));
+  assert.ok(m.x < 100 && m.y > -150);
 });
 
 test('a ball at an off-center placement stays there until its landing target is cleared', async () => {
