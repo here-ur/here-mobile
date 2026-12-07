@@ -56,11 +56,11 @@ half4 main(float2 p) {
   float2 from=p-float2(size.x*.5,size.y);
   float bloomMask=mask(length(from/float2(200.0*1.25*w,130.0*1.2*h+lift)),.35);
   // Smooth radial bloom on the GPU; no platform-specific visual view.
-  float4 bloom=lobes(p,w,h,1.15*1.15,2.1*1.5,.9);
+  float4 bloom=bloomMask>0.0 ? lobes(p,w,h,1.15*1.15,2.1*1.5,.9) : float4(0);
   bloom*=bloomMask*base*.89;
   float edgeMask=mask(length(from/float2(170.0*1.25*w,64.0*1.2*h+lift)),.45);
-  float4 edge=lobes(p,w,h,1.15,2.1,1.0);
   float edgeDistance=min(min(p.x,size.x-p.x),size.y-p.y);
+  float4 edge=edgeDistance<1.5 && edgeMask>0.0 ? lobes(p,w,h,1.15,2.1,1.0) : float4(0);
   edge*=edgeMask*base*(1.0-smoothstep(.5,1.5,edgeDistance))*1.16;
   float4 outColor=over(edge,bloom);
   float halfWidth=170.0*1.25*w;

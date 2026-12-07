@@ -79,3 +79,32 @@ test('spring keeps incoming velocity on reversal and agrees across frame rates',
   assert.ok(Math.abs(whole.position - split.position) < 1e-8);
   assert.ok(Math.abs(whole.velocity - split.velocity) < 1e-8);
 });
+
+test('flick carries the last touch velocity into flight; a paused drag returns from rest', async () => {
+  const { advanceMotion, releaseImpulse, restingMotion } = await import('../src/features/shell/object/elasticity.ts');
+  const center = { x: 0, y: 0 };
+  const held = {...restingMotion, x: 80, body: {...restingMotion.body, x: 66}};
+  const velocity = {x: 1100, y: 0};
+  const release = (age: number) => ({...held, remainingImpulse: releaseImpulse(velocity, held, age)});
+  let fast = release(0);
+  let slow = release(500);
+  for (let i = 0; i < 4; i++) {
+    fast = advanceMotion(fast, null, 0, center, 65, 1 / 120);
+    slow = advanceMotion(slow, null, 0, center, 65, 1 / 120);
+  }
+  assert.ok(fast.x > held.x && slow.x < held.x);
+  const caught = {...fast, remainingImpulse: center};
+  const next = advanceMotion(caught, {x: fast.x, y: fast.y}, 1, center, 65, .001);
+  assert.ok(next.x > fast.x && next.x - fast.x < 1);
+  for (let i = 0; i < 360; i++) fast = advanceMotion(fast, null, 0, center, 65, 1 / 120);
+  assert.ok(Math.abs(fast.x) < .01 && Math.abs(fast.vx) < .01);
+});
+
+test('edge resistance keeps moving beyond the nominal boundary without a hard stop', async () => {
+  const { rubberBand } = await import('../src/features/shell/object/elasticity.ts');
+  const samples = [0, 60, 90, 100, 110, 130, 200].map(x => rubberBand(x, 100));
+  assert.equal(samples[1], 60);
+  assert.ok(samples.every((x, i) => x < 100 && (!i || x > samples[i-1])));
+  assert.equal(rubberBand(-130, 100), -rubberBand(130, 100));
+  assert.equal(rubberBand(90, 0), 0);
+});

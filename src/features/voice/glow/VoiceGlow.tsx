@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { View, type ViewProps } from 'react-native';
-import { Canvas, Fill, Shader, Skia } from '@shopify/react-native-skia';
+import { Canvas, Rect, Shader, Skia } from '@shopify/react-native-skia';
 import { useDerivedValue, useFrameCallback, useReducedMotion, useSharedValue } from 'react-native-reanimated';
 import { voice } from '../voice';
 import { glowShader } from './shader';
@@ -25,7 +25,13 @@ export function VoiceGlow({active, style, ...props}: ViewProps & {active: boolea
   }, false);
   useEffect(() => { frame.setActive(active); return () => frame.setActive(false); }, [active, frame]);
   const uniforms = useDerivedValue(() => ({size: [size.width,size.height], level: envelope.value, time: time.value, flow: flow.value, reduced: reduced ? 1 : 0}));
+  const paintBounds = useDerivedValue(() => {
+    // Upper bound for the bloom mask at the current level, with room for the outer ridge.
+    const energy = .18 + .82 * envelope.value;
+    const height = Math.min(size.height, Math.ceil(156 * (.5 + 3 * energy) * 1.25 + 70 * energy + 40));
+    return {x: 0, y: size.height - height, width: size.width, height};
+  });
   return <View {...props} style={style} onLayout={event => setSize(event.nativeEvent.layout)} accessible={false}>
-    <Canvas style={{flex: 1}}><Fill><Shader source={source} uniforms={uniforms} /></Fill></Canvas>
+    <Canvas style={{flex: 1}}><Rect rect={paintBounds}><Shader source={source} uniforms={uniforms} /></Rect></Canvas>
   </View>;
 }

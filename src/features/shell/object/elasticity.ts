@@ -52,3 +52,52 @@ export function hitsBody(dx: number, dy: number, pull: Vector, contact: Vector) 
   const halfChord = Math.sqrt(Math.max(0, 1.16 ** 2 - across ** 2));
   return Math.abs(across) <= 1.16 && along >= -halfChord && along <= halfChord + extension * (.58 + .42 * halfChord);
 }
+
+// The spring can coast past its target. Compress the last part of the visible
+// range continuously so the silhouette never sits on a hard clamp mid-flight.
+export function rubberBand(position: number, limit: number) {
+  'worklet';
+  if (limit <= 0) return 0;
+  const margin = Math.min(28, limit * .25);
+  const excess = Math.abs(position) - (limit - margin);
+  if (excess <= 0) return position;
+  return Math.sign(position) * (limit - margin * margin / (margin + excess));
+}
+
+export const restingMotion = { ...restingBody, remainingImpulse: {x: 0, y: 0}, body: restingBody, roll: {position: 0, velocity: 0}, time: 0 };
+
+export function advanceMotion(previous: typeof restingMotion, target: Vector | null,
+  held: number, contact: Vector, radius: number, elapsed: number) {
+  'worklet';
+  // A moving hand loads the spring. Releasing removes that load, preserving
+  // the center, deformation and velocity even when the user grabs it again.
+  const steps = Math.max(1, Math.ceil(elapsed * 120));
+  const dt = elapsed / steps;
+  const frequency = target ? 46 : 9.2;
+  const damping = target ? .88 : .56;
+  let {x, y, vx, vy, body, roll, remainingImpulse} = previous;
+  const impulseFraction = -Math.expm1(-dt / .032);
+  for (let i = 0; i < steps; i++) {
+    // Deliver any velocity the last touch sample added between display frames.
+    // Spreading it over a short interval keeps the hand-off continuous.
+    const dx = remainingImpulse.x * impulseFraction, dy = remainingImpulse.y * impulseFraction;
+    remainingImpulse = {x: remainingImpulse.x - dx, y: remainingImpulse.y - dy};
+    const horizontal = springStep(x, vx + dx, target?.x ?? 0, frequency, damping, dt);
+    const vertical = springStep(y, vy + dy, target?.y ?? 0, frequency, damping, dt);
+    x = horizontal.position; y = vertical.position;
+    vx = horizontal.velocity; vy = vertical.velocity;
+    body = advanceBody(body, x, y, held, dt);
+    const torque = (contact.x * vy - contact.y * vx) / radius;
+    roll = springStep(roll.position, roll.velocity, Math.max(-.52, Math.min(.52, torque * .12)), 13, .65, dt);
+  }
+  return {x, y, vx, vy, remainingImpulse, body, roll, time: previous.time + elapsed};
+}
+
+export function releaseImpulse(finger: Vector, motion: typeof restingMotion, ageMs: number) {
+  'worklet';
+  const weight = .8 * Math.exp(-Math.max(0, ageMs) / 45);
+  return {
+    x: weight * Math.max(-900, Math.min(900, finger.x - motion.vx)),
+    y: weight * Math.max(-900, Math.min(900, finger.y - motion.vy)),
+  };
+}
