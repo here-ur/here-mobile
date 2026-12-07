@@ -15,6 +15,12 @@ React Native + Expo 기반 앱. iOS부터 개발하고 Android는 같은 코드 
 
 Node.js 24 LTS와 Xcode/iOS Simulator를 사용한다.
 
+네이티브 빌드는 **영문 경로의 체크아웃**에서 실행한다. 현재 macOS의 CocoaPods 1.17.0/Ruby 4.0.10 조합에서
+한글 경로를 사용하면 Hermes podspec의 `ASCII-8BIT`/`UTF-8` 인코딩 오류가 발생했다.
+`LANG`·`LC_ALL` 변경으로 해결되지 않았다. JavaScript 검사와 번들 생성은 한글 경로에서도 통과했다.
+이 환경의 빌드 검증용 체크아웃은 `/Users/cj/.codex/worktrees/here-ios-setup/here-mobile`이다.
+해당 체크아웃은 생성 당시 커밋에 고정되어 있으므로 이후 수정 사항을 검증할 때는 검증할 커밋으로 갱신한다.
+
 ```sh
 cd here-mobile
 npm ci
