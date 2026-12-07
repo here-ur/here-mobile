@@ -1,6 +1,6 @@
 import { Slot, usePathname } from 'expo-router';
-import { useEffect } from 'react';
-import { Keyboard, KeyboardAvoidingView, Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { useEffect, useState } from 'react';
+import { KeyboardAvoidingView, Platform, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { HomeObject } from '../../features/shell/object/HomeObject';
@@ -10,35 +10,30 @@ export const unstable_settings = { initialRouteName: 'index' };
 
 export default function ConversationLayout() {
   const reading = usePathname() === '/chat';
-  const { width, height } = useWindowDimensions();
+  const [viewport, setViewport] = useState({width: 0, height: 0});
   const insets = useSafeAreaInsets();
   const reduced = useReducedMotion();
   const progress = useSharedValue(reading ? 1 : 0);
-  const keyboardHeight = useSharedValue(0);
+
   useEffect(() => {
     progress.set(withTiming(reading ? 1 : 0, { duration: reduced ? 0 : 300, easing: Easing.out(Easing.cubic) }));
   }, [reading, progress, reduced]);
-  useEffect(() => {
-    if (Platform.OS !== 'ios') return;
-    const frame = Keyboard.addListener('keyboardWillChangeFrame', event => {
-      keyboardHeight.set(withTiming(Math.max(0, height - event.endCoordinates.screenY), {duration: reduced ? 0 : event.duration}));
+  const backdrop = useAnimatedStyle(() => ({opacity: 1 - progress.value * .46}));
+  function rememberViewport(event: LayoutChangeEvent) {
+    const {width, height} = event.nativeEvent.layout;
+    // Android can resize the entire window for the IME. Keep the home stage
+    // behind chat while the message list and composer use the available height.
+    setViewport(previous => {
+      if (previous.width === width && (previous.height === height || (reading && previous.height > height))) return previous;
+      return {width, height};
     });
-    const hide = Keyboard.addListener('keyboardWillHide', event => {
-      keyboardHeight.set(withTiming(0, {duration: reduced ? 0 : event.duration}));
-    });
-    return () => { frame.remove(); hide.remove(); };
-  }, [height, keyboardHeight, reduced]);
-  const pose = useAnimatedStyle(() => ({
-    opacity: 1 - progress.value * .46,
-    transform: [
-      { translateX: -width * .39 * progress.value },
-      { translateY: -keyboardHeight.value * .45 * progress.value },
-      { scale: 1 - .36 * progress.value },
-    ],
-  }));
+  }
+  const fixedStage = Platform.OS === 'android' && reading && viewport.height > 0
+    ? {height: Math.max(0, viewport.height - s.stage.top - s.stage.bottom), bottom: undefined}
+    : undefined;
   return <Scene>
-    <View style={s.screen} pointerEvents="box-none">
-      <Animated.View style={[s.stage, pose]} pointerEvents={reading ? 'none' : 'auto'}
+    <View style={s.screen} pointerEvents="box-none" onLayout={Platform.OS === 'android' ? rememberViewport : undefined}>
+      <Animated.View style={[s.stage, fixedStage, backdrop]} pointerEvents={reading ? 'none' : 'auto'}
         accessibilityElementsHidden={reading} importantForAccessibility={reading ? 'no-hide-descendants' : 'auto'}>
         <HomeObject />
       </Animated.View>
