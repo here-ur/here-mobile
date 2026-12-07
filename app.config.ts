@@ -35,6 +35,19 @@ const config: ExpoConfig = {
   ios: {
     bundleIdentifier: identifier,
     supportsTablet: false,
+    infoPlist: {
+      // SDK 58's template declares @objc(SceneDelegate), so the runtime name
+      // has no Swift module prefix. Keep this until the template is corrected.
+      UIApplicationSceneManifest: {
+        UIApplicationSupportsMultipleScenes: false,
+        UISceneConfigurations: {
+          UIWindowSceneSessionRoleApplication: [{
+            UISceneConfigurationName: 'Default Configuration',
+            UISceneDelegateClassName: 'SceneDelegate',
+          }],
+        },
+      },
+    },
   },
   android: { package: identifier },
   plugins: [

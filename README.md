@@ -18,8 +18,8 @@ Node.js 24 LTS와 Xcode/iOS Simulator를 사용한다.
 네이티브 빌드는 **영문 경로의 체크아웃**에서 실행한다. 현재 macOS의 CocoaPods 1.17.0/Ruby 4.0.10 조합에서
 한글 경로를 사용하면 Hermes podspec의 `ASCII-8BIT`/`UTF-8` 인코딩 오류가 발생했다.
 `LANG`·`LC_ALL` 변경으로 해결되지 않았다. JavaScript 검사와 번들 생성은 한글 경로에서도 통과했다.
-이 환경의 빌드 검증용 체크아웃은 `/Users/cj/.codex/worktrees/here-ios-setup/here-mobile`이다.
-해당 체크아웃은 생성 당시 커밋에 고정되어 있으므로 이후 수정 사항을 검증할 때는 검증할 커밋으로 갱신한다.
+현재 로컬 저장소는 `/Users/cj/Desktop/here/work/here-mobile`이다.
+이전 한글 경로의 생성 파일은 정리하고 이 경로에서 iOS 프로젝트를 재생성한다.
 
 ```sh
 cd here-mobile
@@ -70,6 +70,15 @@ OAuth redirect 등록, Apple 로그인, 마이크 권한은 해당 기능 구현
 네이티브 변경은 `app.config.ts` 또는 config plugin에 기록한다.
 앱 변형을 바꿀 때는 `APP_VARIANT=preview npx expo prebuild --clean`처럼 동일한 환경으로 재생성한 뒤 빌드한다.
 
+### SDK 58 초기 실행 설정
+
+현재 템플릿은 `SceneDelegate.swift`에 `@objc(SceneDelegate)`를 선언하지만 Info.plist에는
+`$(PRODUCT_MODULE_NAME).SceneDelegate`를 지정해 시뮬레이터에서 검은 화면이 발생했다.
+생성된 앱 바이너리의 클래스 이름이 `SceneDelegate`임을 확인하고, `app.config.ts`의
+`UIApplicationSceneManifest`에서 해당 이름을 명시한다. 생성된 Swift 파일을 직접 수정하지 않는다.
+Expo SDK/네이티브 템플릿을 업그레이드할 때 이 설정이 계속 필요한지 재검증한다.
+[Expo의 scene life cycle 안내](https://github.com/expo/fyi/blob/main/ios-scene-lifecycle.md)를 참고한다.
+
 ## 검증
 
 ```sh
@@ -81,6 +90,13 @@ npm run export:ios
 `export:ios`는 JS/에셋 번들 검사이며 네이티브 컴파일이나 실기기 검증을 대체하지 않는다.
 PR과 main push에서는 `.github/workflows/ci.yml`이 타입·린트·iOS 번들을 검사한다.
 이 저장소에서 웹 빌드나 DB migration을 수행하지 않는다.
+
+2026-12-07 로컬 검증:
+
+- 타입 검사·ESLint 통과, Expo Doctor 20개 검사 통과
+- iOS 네이티브 Debug 빌드 및 iPhone 17 Pro / iOS 26.5 Simulator 설치 통과
+- Development Build에서 Here 제목·고양이·초기 안내 문구 렌더링 확인
+- 실물 iPhone, Release 빌드, 로그인·음성·서버 연결, TestFlight는 아직 검증하지 않음
 
 ## 다음 작업
 
