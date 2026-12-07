@@ -5,7 +5,7 @@ import { checkAbort, type Batch, type PendingCall, type PlatformHost } from '../
 type HostModule = {
   begin(): Promise<void>; beginCleanup(): Promise<void>; finish(): Promise<void>;
   requestMicrophone(): Promise<boolean>; armDeadline(seconds: number): void;
-  setInputTracks(ids: string[]): void; setOutputTrack(pcId: number, id: string): void;
+  setInputTracks(ids: string[], pcId: number): void; setOutputTrack(pcId: number, id: string): void;
   protectDatabase(path: string): Promise<void>;
   readLegacy(scope: string): Promise<{batches: Batch[]; pending?: PendingCall}>;
   finishLegacy(scope: string, callId: string): Promise<void>;

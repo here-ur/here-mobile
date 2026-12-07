@@ -27,7 +27,7 @@ float3 tune(float3 c) {
 float4 lobes(float2 p, float w, float h, float sw, float sh, float opacity) {
   float4 outColor = float4(0);
   for(int i=6;i>=0;i--) {
-    float x = i==0 ? 0.0 : (i%2==1 ? -1.0 : 1.0)*float((i+1)/2)*36.0;
+    float x = i==0 ? 0.0 : ((i==1 || i==3 || i==5) ? -1.0 : 1.0)*float((i+1)/2)*36.0;
     float lw = i==0 ? 74.0 : (i<3 ? 54.0 : (i<5 ? 48.0 : 42.0));
     float lh = i==0 ? 46.0 : (i<3 ? 40.0 : (i<5 ? 32.0 : 26.0));
     float span=252.0*1.35;

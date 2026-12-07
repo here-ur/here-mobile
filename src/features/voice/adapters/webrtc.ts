@@ -23,7 +23,7 @@ export class WebRTCTransport implements Transport {
     const input = await mediaDevices.getUserMedia({audio: true, video: false});
     if (this.closed || signal.aborted) { input.getTracks().forEach(t => t.stop()); input.release(); checkAbort(signal); throw new Error('연결이 취소됐어요.'); }
     this.input = input;
-    nativeHost.setInputTracks(input.getAudioTracks().map(t => t.id));
+    nativeHost.setInputTracks(input.getAudioTracks().map(t => t.id), this.peer._pcId);
     input.getAudioTracks().forEach(track => { track.enabled = false; this.peer.addTrack(track, input); });
     const offer = await this.peer.createOffer({offerToReceiveAudio: true}); checkAbort(signal);
     await this.peer.setLocalDescription(offer); checkAbort(signal);

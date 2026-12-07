@@ -29,7 +29,7 @@ public final class HereVoiceHostModule: Module {
         self.deadline = Timer.scheduledTimer(withTimeInterval: max(0.01, seconds), repeats: false) { [weak self] _ in self?.stopMedia("음성 이용 시간이 끝났어요.") }
       }
     }
-    Function("setInputTracks") { (_: [String]) in }
+    Function("setInputTracks") { (_: [String], _: Int) in }
     Function("setOutputTrack") { (_: Int, _: String) in }
     AsyncFunction("protectDatabase") { (path: String) in
       var directory = URL(fileURLWithPath: path).deletingLastPathComponent()
