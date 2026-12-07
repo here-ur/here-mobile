@@ -56,6 +56,7 @@ public final class HereVoiceHostModule: Module {
     pulse = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in self?.sendEvent("onPulse", [:]) }
   }
   private func beginCleanup() {
+    releaseAudio()
     deadline?.invalidate()
     guard cleanup == .invalid else { return }
     cleanupDeadline = Timer.scheduledTimer(withTimeInterval: 25, repeats: false) { [weak self] _ in self?.finish() }
@@ -65,15 +66,19 @@ public final class HereVoiceHostModule: Module {
     cleanupDeadline?.invalidate(); cleanupDeadline = nil
     if cleanup != .invalid { UIApplication.shared.endBackgroundTask(cleanup); cleanup = .invalid }
   }
-  private func finish() {
-    active = false; pulse?.invalidate(); pulse = nil; deadline?.invalidate(); deadline = nil; endCleanup()
+  private func releaseAudio() {
+    guard active else { return }
+    active = false
     let audio = RTCAudioSession.sharedInstance(); audio.lockForConfiguration(); defer { audio.unlockForConfiguration() }
     audio.isAudioEnabled = false; try? audio.setActive(false)
+  }
+  private func finish() {
+    releaseAudio()
+    pulse?.invalidate(); pulse = nil; deadline?.invalidate(); deadline = nil; endCleanup()
   }
   private func stopMedia(_ reason: String) {
     guard active else { return }
     // Mute natively before notifying JS; a busy JS thread cannot postpone the OS stop.
-    RTCAudioSession.sharedInstance().isAudioEnabled = false
     beginCleanup(); sendEvent("onStop", ["reason": reason])
   }
   private func observe() {

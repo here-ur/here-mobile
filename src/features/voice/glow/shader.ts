@@ -12,13 +12,13 @@ float mask(float d, float mid) {
   return d < mid ? mix(1.0,0.5,d/mid) : mix(0.5,0.0,(d-mid)/(1.0-mid));
 }
 float3 color(int i) {
-  if(i==0) return float3(255,70,120)/255.0;
-  if(i==1) return float3(60,190,255)/255.0;
-  if(i==2) return float3(175,70,255)/255.0;
-  if(i==3) return float3(60,220,130)/255.0;
-  if(i==4) return float3(255,150,40)/255.0;
-  if(i==5) return float3(90,100,255)/255.0;
-  return float3(40,200,190)/255.0;
+  if(i==0) return float3(255,138,64)/255.0;
+  if(i==1) return float3(255,177,91)/255.0;
+  if(i==2) return float3(244,89,50)/255.0;
+  if(i==3) return float3(255,206,136)/255.0;
+  if(i==4) return float3(255,151,62)/255.0;
+  if(i==5) return float3(236,100,48)/255.0;
+  return float3(255,188,105)/255.0;
 }
 float3 tune(float3 c) {
   float y = dot(c,float3(.213,.715,.072));
@@ -73,10 +73,10 @@ half4 main(float2 p) {
   float alpha=min(1.0,.6*1.8*e)*.42;
   float4 band=float4(0);
   float a=ridge(dy+split,thickness)*alpha*.7;
-  band=over(float4(float3(1,.275,.314)*a,a),band);
+  band=over(float4(float3(1,.43,.15)*a,a),band);
   a=ridge(dy-split,thickness)*alpha*.7;
-  band=over(float4(float3(.314,.55,1)*a,a),band);
+  band=over(float4(float3(1,.75,.46)*a,a),band);
   a=ridge(dy,thickness*.65)*alpha*.9;
-  band=over(float4(a),band);
+  band=over(float4(float3(1,.89,.72)*a,a),band);
   return half4(over(band,outColor));
 }`;

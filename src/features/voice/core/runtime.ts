@@ -18,7 +18,7 @@ export class VoiceRuntime {
   private credentials?: Credentials; private accountStore?: VoiceStore; private media?: Transport;
   private conversation?: Conversation; private scope?: AbortController;
   private epoch = 0; private booting = false; private creating = false; private started = false;
-  private polling = false; private measuring = false; private flushing = false; private gated = false;
+  private checkingStatus = false; private closing = false; private measuring = false; private flushing = false; private gated = false;
   private connected = 0; private deadline = 0; private lastLoud = 0; private lastMeasure = 0; private nextUpload = 0;
   private clockStop?: () => void; private timeoutStop?: () => void; private pollStop?: () => void;
   private saving: Promise<void> = Promise.resolve();
@@ -42,7 +42,7 @@ export class VoiceRuntime {
     this.scope = new AbortController(); const signal = this.scope.signal;
     this.accountStore = undefined;
     this.emit({...initialVoice, phase: 'preparing'}); this.started = false; this.gated = false;
-    this.connected = 0; this.deadline = 0; this.polling = false; this.nextUpload = 0;
+    this.connected = 0; this.deadline = 0; this.checkingStatus = false; this.closing = false; this.nextUpload = 0;
     try {
       this.accountStore = await this.d.store(`${base}/${user}`); checkAbort(signal);
       const pending = await this.accountStore.pending(); checkAbort(signal);
@@ -159,8 +159,8 @@ export class VoiceRuntime {
     await this.pollClose();
   }
   private async pollClose() {
-    if (this.polling || this.state.phase !== 'ending' || !this.credentials) return;
-    const epoch = this.epoch; this.polling = true;
+    if (this.closing || this.state.phase !== 'ending' || !this.credentials) return;
+    const epoch = this.epoch; this.closing = true;
     try {
       const pending = await this.accountStore?.pending();
       if (epoch !== this.epoch) return;
@@ -179,13 +179,13 @@ export class VoiceRuntime {
         await this.accountStore!.clearPending(pending.id); await this.finish();
       }
     } catch { if (epoch === this.epoch) this.emit({message: '마이크는 꺼졌어요. 서버의 종료 확인을 기다리고 있어요.'}); }
-    finally { if (epoch === this.epoch) this.polling = false; }
+    finally { if (epoch === this.epoch) this.closing = false; }
   }
   private async pollStatus() {
-    if (this.polling || !this.started || this.state.phase === 'ending') return;
-    this.polling = true; const epoch = this.epoch, before = this.d.clock.now();
+    if (this.checkingStatus || !this.started || this.state.phase === 'ending') return;
+    this.checkingStatus = true; const epoch = this.epoch, before = this.d.clock.now();
     try {
-      const result = await this.request(`/api/live/status?callId=${this.state.callId}`, undefined, {timeout: 5000});
+      const result = await this.request(`/api/live/status?callId=${this.state.callId}`, undefined, {timeout: 5000, signal: this.scope?.signal});
       if (!this.valid(epoch)) return;
       if (result.closed === true) { void this.stop('음성 대화가 종료됐어요.'); return; }
       if (result.started === true && typeof result.deadline_at === 'number' && typeof result.server_now === 'number'
@@ -194,7 +194,7 @@ export class VoiceRuntime {
         this.d.host.armDeadline(Math.max(0, (this.deadline-this.d.clock.now())/1000));
       }
     } catch { /* Local monotonic and native deadlines remain armed. */ }
-    finally { if (epoch === this.epoch) this.polling = false; }
+    finally { if (epoch === this.epoch) this.checkingStatus = false; }
   }
   private async finish() {
     this.clockStop?.(); this.pollStop?.(); this.timeoutStop?.();
@@ -210,7 +210,7 @@ export class VoiceRuntime {
     }
     const epoch = ++this.epoch; this.credentials = {base, token, user, expires: 0};
     const store = await this.d.store(`${base}/${user}`); if (epoch !== this.epoch) return;
-    this.accountStore = store; const pending = await store.pending(); if (epoch !== this.epoch) return;
+    this.closing = false; this.accountStore = store; const pending = await store.pending(); if (epoch !== this.epoch) return;
     if (pending) { this.credentials.callId = pending.id; this.emit({...initialVoice, phase: 'ending', callId: pending.id, message: '이전 연결을 정리하고 있어요.'}); this.startClock(); void this.pollClose(); }
     void this.flush();
   }

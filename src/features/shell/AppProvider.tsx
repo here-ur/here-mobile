@@ -33,8 +33,9 @@ export function AppProvider({children}: {children: ReactNode}) {
 
   const epoch = useRef(0);
   const path = usePathname();
-  const live = ['preparing', 'listening', 'thinking', 'speaking', 'ending'].includes(state.phase);
+  const live = ['preparing', 'listening', 'thinking', 'speaking'].includes(state.phase);
 
+  const voiceReserved = live || state.phase === 'ending';
   const userId = session?.user.id;
   const chat = useMemo(() => userId ? createChat(userId) : null, [userId]);
   const chatState = useSyncExternalStore(chat?.subscribe ?? emptySubscribe, chat?.snapshot ?? emptySnapshot);
@@ -59,7 +60,7 @@ export function AppProvider({children}: {children: ReactNode}) {
   async function openChat() {
     if (live) {
       Alert.alert('음성 대화를 마칠까요?', '음성 대화를 마친 뒤 글로 이어서 이야기할 수 있어요.', [
-        {text: '취소', style: 'cancel'}, {text: '마치고 채팅', onPress: () => { void voice.stop().then(() => { showConversation('/chat'); }).catch(() => setError('음성 대화 종료를 확인해 주세요.')); }},
+        {text: '취소', style: 'cancel'}, {text: '마치고 채팅', onPress: () => { endVoice(); showConversation('/chat'); }},
       ]); return;
     }
     try { if (await ensureReady()) showConversation('/chat'); }
@@ -95,7 +96,7 @@ export function AppProvider({children}: {children: ReactNode}) {
     return data.session;
   }
   async function begin() {
-    if (busy || restoring) return;
+    if (busy || restoring || state.phase === 'ending') return;
     if (chat?.snapshot().sending) { setError('글 답변이 끝난 뒤 음성으로 전환할 수 있어요.'); return; }
     if (live) { showConversation('/voice'); return; }
     setError(''); setNotice('');
@@ -107,7 +108,7 @@ export function AppProvider({children}: {children: ReactNode}) {
       if (consent.required) { setConsents([false, false]); setSheet('consent'); return; }
       if (chat?.snapshot().sending) { setError('글 답변이 끝난 뒤 음성으로 전환할 수 있어요.'); return; }
       showConversation('/voice');
-      await voice.start(appConfig.apiBaseUrl, next.access_token, next.user.id, next.expires_at ?? 0);
+      void voice.start(appConfig.apiBaseUrl, next.access_token, next.user.id, next.expires_at ?? 0).catch(e => setError(e instanceof Error ? e.message : '연결을 다시 확인해 주세요.'));
     } catch (e) { setError(e instanceof Error ? e.message : '연결을 다시 확인해 주세요.'); }
     finally { setBusy(false); }
   }
@@ -115,7 +116,7 @@ export function AppProvider({children}: {children: ReactNode}) {
     void voice.stop().catch(() => setError('음성 대화 종료를 확인해 주세요.'));
   }
   async function login() {
-    if (!auth || busy || live) return;
+    if (!auth || busy || voiceReserved) return;
     setBusy(true); setError('');
     try {
       const email = identity.trim().toLowerCase();
@@ -129,7 +130,7 @@ export function AppProvider({children}: {children: ReactNode}) {
     finally { setBusy(false); }
   }
   async function kakaoLogin() {
-    if (busy || live) return;
+    if (busy || voiceReserved) return;
     setBusy(true); setError('');
     try {
       if (await signInWithKakao()) {
@@ -151,7 +152,7 @@ export function AppProvider({children}: {children: ReactNode}) {
     finally { setBusy(false); }
   }
   function logout() {
-    if (live || chat?.snapshot().sending) return;
+    if (voiceReserved || chat?.snapshot().sending) return;
     Alert.alert('로그아웃할까요?', '저장 대기 중인 음성 기록은 기기에 암호화해 보관하고, 같은 계정으로 돌아왔을 때만 전송해요.', [
       {text: '취소', style: 'cancel'}, {text: '로그아웃', onPress: () => { void (async () => {
         epoch.current += 1; await voice.reset(); await auth?.auth.signOut({scope: 'local'});
@@ -177,13 +178,13 @@ export function AppProvider({children}: {children: ReactNode}) {
           </> : session ? <>
             <Text style={s.sheetDescription}>{session.user.email || session.user.phone || '로그인한 계정'}</Text>
             <View style={s.infoCard}><Text style={s.detailTitle}>이어서 이야기해요</Text><Text style={s.detailText}>글과 음성으로 나눈 이야기는 같은 계정의 대화 기록으로 이어져요.</Text></View>
-            <Action title={live || chatState.sending ? '대화를 마친 뒤 로그아웃할 수 있어요' : '로그아웃'} disabled={live || chatState.sending} onPress={logout} />
+            <Action title={voiceReserved || chatState.sending ? '대화를 마친 뒤 로그아웃할 수 있어요' : '로그아웃'} disabled={voiceReserved || chatState.sending} onPress={logout} />
           </> : <>
             <Text style={s.sheetDescription}>기존 Here 계정으로 로그인하고{ '\n' }편한 방식으로 이야기해 보세요.</Text>
-            <Action title="카카오로 계속하기" disabled={live || busy || !auth} busy={busy} onPress={() => void kakaoLogin()} />
+            <Action title="카카오로 계속하기" disabled={voiceReserved || busy || !auth} busy={busy} onPress={() => void kakaoLogin()} />
             <Text style={s.label}>이메일</Text><TextInput testID="login-identity" accessibilityLabel="이메일" value={identity} onChangeText={setIdentity} autoCapitalize="none" autoCorrect={false} keyboardType="email-address" textContentType="username" placeholder="hello@example.com" placeholderTextColor={t.muted} style={s.input} />
             <Text style={s.label}>비밀번호</Text><TextInput testID="login-password" accessibilityLabel="비밀번호" value={password} onChangeText={setPassword} autoCapitalize="none" secureTextEntry textContentType="password" placeholder="비밀번호 입력" placeholderTextColor={t.muted} style={s.input} onSubmitEditing={() => void login()} />
-            <Action title={live ? '이전 대화를 마무리하고 있어요' : '로그인'} disabled={live || !identity.trim() || !password || busy || !auth} busy={busy} onPress={() => void login()} />
+            <Action title={live ? '이전 대화를 마무리하고 있어요' : '로그인'} disabled={voiceReserved || !identity.trim() || !password || busy || !auth} busy={busy} onPress={() => void login()} />
             <Pressable accessibilityRole="link" onPress={() => void Linking.openURL(appConfig.apiBaseUrl)} style={s.webLink}><Text style={s.link}>계정 만들기 · 비밀번호 찾기</Text><SymbolView name={{ios: 'arrow.up.right', android: 'north_east'}} tintColor={t.secondary} size={12} /></Pressable>
             {!auth && <Text style={s.error}>개발 빌드의 로그인 연결 설정이 필요해요.</Text>}
           </>}
@@ -194,5 +195,5 @@ export function AppProvider({children}: {children: ReactNode}) {
   </AppContext.Provider>;
 }
 function Action({title, disabled, busy, onPress}: {title: string; disabled?: boolean; busy?: boolean; onPress(): void}) {
-  return <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress} style={({pressed}) => [s.action, disabled && s.disabled, pressed && s.pressed]}>{busy ? <ActivityIndicator color={t.background} /> : <Text style={s.actionLabel}>{title}</Text>}</Pressable>;
+  return <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress} style={({pressed}) => [s.action, disabled && s.disabled, pressed && s.pressed]}>{busy ? <ActivityIndicator color={t.ink} /> : <Text style={s.actionLabel}>{title}</Text>}</Pressable>;
 }

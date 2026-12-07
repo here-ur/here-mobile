@@ -18,7 +18,7 @@ export default function VoiceScreen() {
   const ending = state.phase === 'ending';
   const connecting = state.phase === 'preparing';
   const status = state.muted && live && !connecting && !ending ? '마이크 꺼짐' : labels[state.phase];
-  const home = () => router.dismissTo('/');
+  const home = () => router.replace('/');
   function end() {
     // stop() disconnects local media before reconciling the call with the server.
     endVoice();

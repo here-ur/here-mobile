@@ -4,6 +4,7 @@ import { KeyboardAvoidingView, Platform, StyleSheet, View, type LayoutChangeEven
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { HomeObject } from '../../features/shell/object/HomeObject';
+import { ConversationBackdrop } from '../../features/shell/ConversationBackdrop';
 import { Scene } from '../../features/shell/components';
 
 export const unstable_settings = { initialRouteName: 'index' };
@@ -18,6 +19,7 @@ export default function ConversationLayout() {
   useEffect(() => {
     progress.set(withTiming(reading ? 1 : 0, { duration: reduced ? 0 : 300, easing: Easing.out(Easing.cubic) }));
   }, [reading, progress, reduced]);
+  const backgroundArt = useAnimatedStyle(() => ({opacity: 1 - progress.value * .65}));
   const backdrop = useAnimatedStyle(() => ({opacity: 1 - progress.value * .46}));
   function rememberViewport(event: LayoutChangeEvent) {
     const {width, height} = event.nativeEvent.layout;
@@ -31,7 +33,7 @@ export default function ConversationLayout() {
   const fixedStage = Platform.OS === 'android' && reading && viewport.height > 0
     ? {height: Math.max(0, viewport.height - s.stage.top - s.stage.bottom), bottom: undefined}
     : undefined;
-  return <Scene>
+  return <Scene background={<ConversationBackdrop style={backgroundArt} />}>
     <View style={s.screen} pointerEvents="box-none" onLayout={Platform.OS === 'android' ? rememberViewport : undefined}>
       <Animated.View style={[s.stage, fixedStage, backdrop]} pointerEvents={reading ? 'none' : 'auto'}
         accessibilityElementsHidden={reading} importantForAccessibility={reading ? 'no-hide-descendants' : 'auto'}>

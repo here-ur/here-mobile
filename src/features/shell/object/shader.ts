@@ -48,7 +48,7 @@ half4 main(float2 pixel) {
 
   float2 light=float2(-.20*cos(roll)+.29*sin(roll),-.29*cos(roll)-.20*sin(roll));
   float diffuse=1.0-smoothstep(.06,1.58,length(uv-light));
-  float3 color=mix(float3(.25,.55,.71),float3(.40,.75,.84),diffuse);
+  float3 color=mix(float3(.92,.35,.075),float3(1.,.71,.37),diffuse);
   color+=held*.025+pulse*.035;
   return half4(color*coverage,coverage);
 }`;

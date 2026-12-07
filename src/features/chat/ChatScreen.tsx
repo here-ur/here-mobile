@@ -37,7 +37,7 @@ function AccountChatScreen() {
     setSending(true); setError(''); const text = draft;
     try {
       if (!await app.ensureReady()) return;
-      if (['preparing', 'listening', 'thinking', 'speaking', 'ending'].includes((await voice.snapshot()).phase)) { setError('음성 대화를 마친 뒤 보내주세요.'); return; }
+      if (['preparing', 'listening', 'thinking', 'speaking'].includes((await voice.snapshot()).phase)) { setError('음성 대화를 마친 뒤 보내주세요.'); return; }
       bottom.current = true; setDraft('');
       if (!await chat?.send(text)) setDraft(text);
     }
@@ -78,7 +78,7 @@ function AccountChatScreen() {
       <View style={s.composer}><IconButton name={{ios: 'plus', android: 'add'}} label="대화 방식 선택" onPress={() => router.push('/actions')} size={24} />
         <View style={s.inputWrap}><TextInput autoFocus testID="chat-input" accessibilityLabel="메시지" value={draft} onChangeText={setDraft} placeholder="여기에 이야기해 주세요" placeholderTextColor={t.muted} multiline maxLength={8000} editable={!state.sending && !sending} style={s.input} /><IconButton name={{ios: 'xmark', android: 'close'}} label="채팅 닫기" onPress={close} size={17} /></View>
         {!!draft.trim() && <IconButton name={{ios: 'arrow.up', android: 'arrow_upward'}} label="메시지 보내기" onPress={() => void send()} disabled={locked} filled size={21} />}
-        {!draft.trim() && <IconButton name={{ios: 'mic', android: 'mic'}} label="음성으로 전환하기" onPress={() => void app.begin()} disabled={state.sending || sending} />}
+        {!draft.trim() && <IconButton name={{ios: 'mic', android: 'mic'}} label="음성으로 전환하기" onPress={() => void app.begin()} disabled={state.sending || sending || app.state.phase === 'ending'} />}
       </View>
     </View>
   </Animated.View>;
@@ -91,7 +91,7 @@ const s = StyleSheet.create({
   bottomFade: {bottom: 0, transform: [{rotate: '180deg'}]},
   footer: {position: 'absolute', bottom: 0, left: 0, right: 0},
   messages: {paddingTop: 8, paddingHorizontal: 18, flexGrow: 1}, empty: {flex: 1, justifyContent: 'center', gap: 14, paddingBottom: 40}, emptyTitle: {fontSize: 26, color: t.text, letterSpacing: -.8}, date: {fontSize: 11, color: t.muted, textAlign: 'center', marginTop: 24, marginBottom: 24},
-  bubble: {maxWidth: '88%', paddingHorizontal: 17, paddingVertical: 13, marginBottom: 12, borderRadius: 22}, user: {backgroundColor: t.text, alignSelf: 'flex-end', borderBottomRightRadius: 6}, assistant: {backgroundColor: t.raised, alignSelf: 'flex-start', borderBottomLeftRadius: 6}, message: {fontSize: 16, lineHeight: 25, color: t.text}, userText: {color: t.background}, typing: {flexDirection: 'row', gap: 10, paddingVertical: 18, alignItems: 'center'}, load: {padding: 16, alignItems: 'center'},
+  bubble: {maxWidth: '88%', paddingHorizontal: 17, paddingVertical: 13, marginBottom: 12, borderRadius: 22}, user: {backgroundColor: t.text, alignSelf: 'flex-end', borderBottomRightRadius: 6}, assistant: {backgroundColor: t.raised, alignSelf: 'flex-start', borderBottomLeftRadius: 6}, message: {fontSize: 16, lineHeight: 25, color: t.text}, userText: {color: t.ink}, typing: {flexDirection: 'row', gap: 10, paddingVertical: 18, alignItems: 'center'}, load: {padding: 16, alignItems: 'center'},
   composer: {paddingHorizontal: 12, paddingTop: 6, paddingBottom: 8, flexDirection: 'row', alignItems: 'flex-end', gap: 4}, inputWrap: {flex: 1, flexDirection: 'row', alignItems: 'flex-end', backgroundColor: t.raised, padding: 4, borderRadius: 28}, input: {flex: 1, minHeight: 44, maxHeight: 140, paddingHorizontal: 14, paddingTop: 12, paddingBottom: 12, fontSize: 16, lineHeight: 22, color: t.text},
   feedback: {paddingHorizontal: 24, paddingVertical: 8, gap: 4}, error: {color: t.danger, fontSize: 12, lineHeight: 18}, retry: {minHeight: 44, justifyContent: 'center', alignItems: 'center'}, retryText: {color: t.text, fontSize: 13, paddingVertical: 8},
 });

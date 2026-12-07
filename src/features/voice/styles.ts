@@ -29,7 +29,7 @@ export const styles = StyleSheet.create({
   label: {color: t.secondary, fontSize: 13, marginBottom: 10, marginTop: 18},
   input: {height: 56, borderRadius: 14, paddingHorizontal: 17, backgroundColor: t.raised, borderWidth: 1, borderColor: t.border, color: t.text, fontSize: 16},
   action: {minHeight: 54, borderRadius: 27, marginTop: 28, backgroundColor: t.text, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 18},
-  actionLabel: {fontSize: 15, fontWeight: '600', color: t.background, textAlign: 'center'},
+  actionLabel: {fontSize: 15, fontWeight: '600', color: t.ink, textAlign: 'center'},
   webLink: {minHeight: 48, marginTop: 18, gap: 7, flexDirection: 'row', alignItems: 'center', justifyContent: 'center'},
   link: {fontSize: 13, color: t.secondary},
   consentGroup: {borderBottomWidth: 1, borderColor: t.border, paddingVertical: 12}, consentRow: {minHeight: 48, flexDirection: 'row', gap: 12, alignItems: 'center'},

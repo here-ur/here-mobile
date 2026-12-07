@@ -1,5 +1,6 @@
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { theme } from '../ui/theme';
 import { AppProvider } from '../features/shell/AppProvider';
 import { useReducedMotion } from 'react-native-reanimated';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -11,7 +12,7 @@ export default function RootLayout() {
   return (
     <GestureHandlerRootView style={{flex: 1}}>
       <StatusBar style="light" />
-      <AppProvider><Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: '#121212' }, animation: reduced ? 'none' : 'fade', animationDuration: 220 }}>
+      <AppProvider><Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.background }, animation: reduced ? 'none' : 'fade', animationDuration: 220 }}>
         <Stack.Screen name="menu" options={{animation: reduced ? 'none' : 'slide_from_left'}} />
         <Stack.Screen name="actions" options={{presentation: 'formSheet', sheetAllowedDetents: [.4], sheetGrabberVisible: true}} />
       </Stack></AppProvider>
