@@ -5,4 +5,7 @@ plugins {
 group = 'expo.modules.herevoice'
 version = '0.2.0'
 android { namespace 'expo.modules.herevoice' }
-dependencies { implementation project(':react-native-webrtc') }
+dependencies {
+  implementation 'com.facebook.react:react-android'
+  implementation project(':react-native-webrtc')
+}
