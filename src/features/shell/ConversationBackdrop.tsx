@@ -15,8 +15,8 @@ half4 main(float2 pixel) {
   float2 field = uv + float2(.12 * sin(4.2 * uv.y), .07 * sin(4.6 * uv.x));
   float apricot = bloom(field, float2(1.08, .28), float2(.77, .35));
   float tangerine = bloom(field, float2(-.12, .70), float2(.68, .36));
-  float3 tint = mix(float3(.66,.25,.045), float3(1.,.64,.30), apricot);
-  tint = mix(tint, float3(.99,.46,.12), tangerine);
+  float3 tint = mix(float3(.56,.22,.04), float3(.86,.55,.26), apricot);
+  tint = mix(tint, float3(.84,.39,.10), tangerine);
   float edges = smoothstep(.0,.23,uv.y) * (1. - smoothstep(.73,1.,uv.y));
   return half4(tint * edges, edges);
 }`)!;
