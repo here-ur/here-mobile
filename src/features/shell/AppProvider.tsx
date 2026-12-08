@@ -13,7 +13,7 @@ import { styles as s } from '../voice/styles';
 import { createChat } from '../chat/service';
 import { emptyChat, type ChatClient, type ChatState } from '../chat/client';
 
-type AppContextValue = { menuSheet: ReactNode; session: Session | null; restoring: boolean; state: VoiceState; live: boolean; busy: boolean; error: string; notice: string; chat: ChatClient | null; chatState: ChatState; openAccount(): void; endVoice(): void; begin(): Promise<void>; openChat(): Promise<void>; ensureReady(): Promise<Session | null> };
+type AppContextValue = { menuSheet: ReactNode; session: Session | null; restoring: boolean; state: VoiceState; live: boolean; busy: boolean; error: string; notice: string; chat: ChatClient | null; chatState: ChatState; openAccount(): void; endVoice(): void; begin(): Promise<void>; openChat(firstMessage?: string): Promise<void>; ensureReady(): Promise<Session | null> };
 const AppContext = createContext<AppContextValue | null>(null);
 const emptySnapshot = () => emptyChat;
 const emptySubscribe = () => () => {};
@@ -57,14 +57,43 @@ export function AppProvider({children}: {children: ReactNode}) {
     if (path === '/chat' || path === '/voice') router.replace(target);
     else router.navigate(target);
   }
-  async function openChat() {
+  const openingChat = useRef(false);
+  async function openChat(firstMessage?: string) {
+    async function enter() {
+      if (openingChat.current) return;
+      openingChat.current = true;
+      try {
+        const next = await ensureReady();
+        if (!next || next.user.id !== userId) return;
+        if (firstMessage && chat) {
+          const phase = (await voice.snapshot()).phase;
+          if (['preparing', 'listening', 'thinking', 'speaking'].includes(phase)) {
+            setError('음성 대화를 마친 뒤 초점으로 이야기할 수 있어요.');
+            return;
+          }
+          const current = chat.snapshot();
+          if (!current.ready || current.loading || current.sending || current.pending) {
+            setError('채팅에서 이전 대화 상태를 먼저 확인해 주세요.');
+          } else {
+            setError('');
+            void chat.send(firstMessage).catch(() => setError('메시지를 보내지 못했어요.'));
+          }
+        }
+        showConversation('/chat');
+      } catch (e) { setError(e instanceof Error ? e.message : '대화를 열지 못했어요.'); }
+      finally { openingChat.current = false; }
+    }
     if (live) {
       Alert.alert('음성 대화를 마칠까요?', '음성 대화를 마친 뒤 글로 이어서 이야기할 수 있어요.', [
-        {text: '취소', style: 'cancel'}, {text: '마치고 채팅', onPress: () => { endVoice(); showConversation('/chat'); }},
-      ]); return;
+        {text: '취소', style: 'cancel'}, {text: '마치고 채팅', onPress: () => {
+          endVoice();
+          if (firstMessage) void enter();
+          else showConversation('/chat');
+        }},
+      ]);
+      return;
     }
-    try { if (await ensureReady()) showConversation('/chat'); }
-    catch (e) { setError(e instanceof Error ? e.message : '대화를 열지 못했어요.'); }
+    await enter();
   }
   useEffect(() => {
     const sub = voice.addListener('onState', setState);
