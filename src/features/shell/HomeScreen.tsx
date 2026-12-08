@@ -6,12 +6,12 @@ import { theme as t } from '../../ui/theme';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 export default function HomeScreen() {
   const app = useApp();
-  return <Animated.View entering={FadeIn.duration(180)} exiting={FadeOut.duration(100)} pointerEvents="box-none" style={s.screen}><View style={ui.header}>
-    <IconButton name={{ios: 'line.3.horizontal', android: 'menu'}} symbolStyle={s.menuSymbol} label="메뉴 열기" onPress={() => router.push('/menu')} /><Text style={s.brand}>here</Text><IconButton name={{ios: 'person.crop.circle', android: 'account_circle'}} label="내 계정" onPress={app.openAccount} />
+  return <Animated.View entering={FadeIn.duration(180)} exiting={FadeOut.duration(100)} pointerEvents="box-none" style={s.screen}><View pointerEvents="box-none" style={ui.header}>
+    <IconButton name={{ios: 'line.3.horizontal', android: 'menu'}} symbolStyle={s.menuSymbol} label="메뉴 열기" onPress={() => router.push('/menu')} /><Text pointerEvents="none" style={s.brand}>here</Text><IconButton name={{ios: 'person.crop.circle', android: 'account_circle'}} label="내 계정" onPress={app.openAccount} />
     </View><View pointerEvents="box-none" style={s.center}><View pointerEvents="box-none" style={s.caption}>
     {app.live && <Pressable onPress={() => router.navigate('/voice')} accessibilityRole="button" style={({pressed}) => [s.live, pressed && ui.pressed]}><View style={s.dot} /><Text style={s.liveText}>진행 중인 음성 대화로 돌아가기</Text></Pressable>}
     </View></View>{!!(app.error || app.notice) && <Text style={ui.notice}>{app.error || app.notice}</Text>}
-    <View style={s.bottom}><IconButton name={{ios: 'plus', android: 'add'}} label="대화 방식 선택" onPress={() => router.push('/actions')} size={30} /><View style={s.right}>
+    <View pointerEvents="box-none" style={s.bottom}><IconButton name={{ios: 'plus', android: 'add'}} label="대화 방식 선택" onPress={() => router.push('/actions')} size={30} /><View pointerEvents="box-none" style={s.right}>
       <IconButton name={{ios: 'bubble', android: 'chat_bubble_outline'}} label="글로 대화하기" onPress={() => void app.openChat()} disabled={app.restoring || app.busy} size={29} /><IconButton name={{ios: 'mic', android: 'mic'}} label={app.live ? '음성 대화로 돌아가기' : '음성 대화 시작'} onPress={() => void app.begin()} disabled={app.restoring || app.busy || app.state.phase === 'ending'} size={29} />
     </View></View></Animated.View>;
 }

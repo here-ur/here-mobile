@@ -11,11 +11,11 @@ export type IconName = ComponentProps<typeof SymbolView>['name'];
 export function IconButton({name, label, onPress, disabled, filled, size = 26, symbolStyle}: {name: IconName; label: string; onPress(): void; disabled?: boolean; filled?: boolean; size?: number; symbolStyle?: ComponentProps<typeof SymbolView>['style']}) {
   return <Pressable accessibilityRole="button" accessibilityLabel={label} disabled={disabled} onPress={onPress} style={({pressed}) => [ui.icon, filled && ui.filled, pressed && ui.pressed, disabled && {opacity: .35}]}><SymbolView name={name} size={size} style={symbolStyle} tintColor={filled ? t.ink : t.text} /></Pressable>;
 }
-export function Scene({children, background, glow = true}: {children: ReactNode; background?: ReactNode; glow?: boolean}) {
+export function Scene({children, background, stage, glow = true}: {children: ReactNode; background?: ReactNode; stage?: ReactNode; glow?: boolean}) {
   const focused = useIsFocused();
   const [active, setActive] = useState(AppState.currentState === 'active');
   useEffect(() => { const sub = AppState.addEventListener('change', state => setActive(state === 'active')); return () => sub.remove(); }, []);
-  return <View style={ui.screen}>{background}{glow && <VoiceGlow active={focused && active} pointerEvents="none" style={StyleSheet.absoluteFill} />}<SafeAreaView style={ui.safe}>{children}</SafeAreaView></View>;
+  return <View style={ui.screen}>{background}{glow && <VoiceGlow active={focused && active} pointerEvents="none" style={StyleSheet.absoluteFill} />}{stage}<SafeAreaView style={ui.safe} pointerEvents="box-none">{children}</SafeAreaView></View>;
 }
 export function BackHeader({title, children}: {title: string; children?: ReactNode}) {
   return <View style={ui.header}><IconButton name={{ios: 'chevron.left', android: 'arrow_back'}} label="홈으로" onPress={() => router.canGoBack() ? router.back() : router.replace('/')} /><Text style={ui.headerTitle}>{title}</Text><View style={ui.headerTrailing}>{children}</View></View>;

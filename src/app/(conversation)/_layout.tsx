@@ -31,19 +31,20 @@ export default function ConversationLayout() {
     });
   }
   const fixedStage = Platform.OS === 'android' && reading && viewport.height > 0
-    ? {height: Math.max(0, viewport.height - s.stage.top - s.stage.bottom), bottom: undefined}
+    ? {height: viewport.height, bottom: undefined}
     : undefined;
-  return <Scene background={<ConversationBackdrop style={backgroundArt} />}>
-    <View style={s.screen} pointerEvents="box-none" onLayout={Platform.OS === 'android' ? rememberViewport : undefined}>
-      <Animated.View style={[s.stage, fixedStage, backdrop]} pointerEvents={reading ? 'none' : 'auto'}
+  return <Scene background={<ConversationBackdrop style={backgroundArt} />} stage={
+    <View style={StyleSheet.absoluteFill} pointerEvents="box-none" onLayout={Platform.OS === 'android' ? rememberViewport : undefined}>
+      <Animated.View style={[StyleSheet.absoluteFill, fixedStage, backdrop]} pointerEvents={reading ? 'none' : 'auto'}
         accessibilityElementsHidden={reading} importantForAccessibility={reading ? 'no-hide-descendants' : 'auto'}>
         <HomeObject />
       </Animated.View>
-      <KeyboardAvoidingView pointerEvents="box-none" style={s.screen} enabled={reading && Platform.OS === 'ios'}
-        behavior="padding" keyboardVerticalOffset={insets.top}>
-        <Slot />
-      </KeyboardAvoidingView>
     </View>
+  }>
+    <KeyboardAvoidingView pointerEvents="box-none" style={s.screen} enabled={reading && Platform.OS === 'ios'}
+      behavior="padding" keyboardVerticalOffset={insets.top}>
+      <Slot />
+    </KeyboardAvoidingView>
   </Scene>;
 }
-const s = StyleSheet.create({screen: {flex: 1}, stage: {position: 'absolute', top: 68, bottom: 100, left: 0, right: 0}});
+const s = StyleSheet.create({screen: {flex: 1}});
