@@ -7,7 +7,7 @@ import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 export default function HomeScreen() {
   const app = useApp();
   return <Animated.View entering={FadeIn.duration(180)} exiting={FadeOut.duration(100)} pointerEvents="box-none" style={s.screen}><View pointerEvents="box-none" style={ui.header}>
-    <IconButton name={{ios: 'line.3.horizontal', android: 'menu'}} symbolStyle={s.menuSymbol} label="메뉴 열기" onPress={() => router.push('/menu')} /><Text pointerEvents="none" style={s.brand}>here</Text><IconButton name={{ios: 'person.crop.circle', android: 'account_circle'}} label="내 계정" onPress={app.openAccount} />
+    <IconButton name={{ios: 'line.3.horizontal', android: 'menu'}} symbolStyle={s.menuSymbol} label="메뉴 열기" onPress={() => router.push('/menu')} /><Text pointerEvents="none" style={s.brand}>here</Text><View pointerEvents="none" style={ui.headerTrailing} />
     </View><View pointerEvents="box-none" style={s.center}><View pointerEvents="box-none" style={s.caption}>
     {app.live && <Pressable onPress={() => router.navigate('/voice')} accessibilityRole="button" style={({pressed}) => [s.live, pressed && ui.pressed]}><View style={s.dot} /><Text style={s.liveText}>진행 중인 음성 대화로 돌아가기</Text></Pressable>}
     </View></View>{!!(app.error || app.notice) && <Text style={ui.notice}>{app.error || app.notice}</Text>}

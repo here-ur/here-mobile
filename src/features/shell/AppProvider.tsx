@@ -13,7 +13,7 @@ import { styles as s } from '../voice/styles';
 import { createChat } from '../chat/service';
 import { emptyChat, type ChatClient, type ChatState } from '../chat/client';
 
-type AppContextValue = { session: Session | null; restoring: boolean; state: VoiceState; live: boolean; busy: boolean; error: string; notice: string; chat: ChatClient | null; chatState: ChatState; openAccount(): void; endVoice(): void; begin(): Promise<void>; openChat(): Promise<void>; ensureReady(): Promise<Session | null> };
+type AppContextValue = { menuSheet: ReactNode; session: Session | null; restoring: boolean; state: VoiceState; live: boolean; busy: boolean; error: string; notice: string; chat: ChatClient | null; chatState: ChatState; openAccount(): void; endVoice(): void; begin(): Promise<void>; openChat(): Promise<void>; ensureReady(): Promise<Session | null> };
 const AppContext = createContext<AppContextValue | null>(null);
 const emptySnapshot = () => emptyChat;
 const emptySubscribe = () => () => {};
@@ -161,8 +161,7 @@ export function AppProvider({children}: {children: ReactNode}) {
     ]);
   }
 
-  return <AppContext.Provider value={{session, restoring, state, live, busy, error, notice, chat, chatState, openAccount: () => {setError(''); setSheet('account');}, begin, endVoice, openChat, ensureReady}}>
-    {children}
+  const accountSheet = (
     <Modal visible={sheet !== null} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => {if (!busy) setSheet(null);}}>
       <KeyboardAvoidingView style={s.sheet} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={s.handle} /><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.sheetContent}>
@@ -192,6 +191,10 @@ export function AppProvider({children}: {children: ReactNode}) {
         </ScrollView>
       </KeyboardAvoidingView>
     </Modal>
+  );
+  return <AppContext.Provider value={{menuSheet: path === '/menu' ? accountSheet : null, session, restoring, state, live, busy, error, notice, chat, chatState, openAccount: () => {setError(''); setSheet('account');}, begin, endVoice, openChat, ensureReady}}>
+    {children}
+    {path !== '/menu' && accountSheet}
   </AppContext.Provider>;
 }
 function Action({title, disabled, busy, onPress}: {title: string; disabled?: boolean; busy?: boolean; onPress(): void}) {

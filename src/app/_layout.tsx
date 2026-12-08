@@ -13,7 +13,7 @@ export default function RootLayout() {
     <GestureHandlerRootView style={{flex: 1}}>
       <StatusBar style="light" />
       <AppProvider><Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.background }, animation: reduced ? 'none' : 'fade', animationDuration: 220 }}>
-        <Stack.Screen name="menu" options={{animation: reduced ? 'none' : 'slide_from_left'}} />
+        <Stack.Screen name="menu" options={{presentation: 'transparentModal', contentStyle: {backgroundColor: 'transparent'}, animation: reduced ? 'none' : 'fade'}} />
         <Stack.Screen name="actions" options={{presentation: 'formSheet', sheetAllowedDetents: [.4], sheetGrabberVisible: true}} />
       </Stack></AppProvider>
     </GestureHandlerRootView>
