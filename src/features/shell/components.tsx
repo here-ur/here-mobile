@@ -8,8 +8,8 @@ import { VoiceGlow } from '../voice/glow/VoiceGlow';
 import { theme as t } from '../../ui/theme';
 
 export type IconName = ComponentProps<typeof SymbolView>['name'];
-export function IconButton({name, label, onPress, disabled, filled, size = 26}: {name: IconName; label: string; onPress(): void; disabled?: boolean; filled?: boolean; size?: number}) {
-  return <Pressable accessibilityRole="button" accessibilityLabel={label} disabled={disabled} onPress={onPress} style={({pressed}) => [ui.icon, filled && ui.filled, pressed && ui.pressed, disabled && {opacity: .35}]}><SymbolView name={name} size={size} tintColor={filled ? t.ink : t.text} /></Pressable>;
+export function IconButton({name, label, onPress, disabled, filled, size = 26, symbolStyle}: {name: IconName; label: string; onPress(): void; disabled?: boolean; filled?: boolean; size?: number; symbolStyle?: ComponentProps<typeof SymbolView>['style']}) {
+  return <Pressable accessibilityRole="button" accessibilityLabel={label} disabled={disabled} onPress={onPress} style={({pressed}) => [ui.icon, filled && ui.filled, pressed && ui.pressed, disabled && {opacity: .35}]}><SymbolView name={name} size={size} style={symbolStyle} tintColor={filled ? t.ink : t.text} /></Pressable>;
 }
 export function Scene({children, background, glow = true}: {children: ReactNode; background?: ReactNode; glow?: boolean}) {
   const focused = useIsFocused();
