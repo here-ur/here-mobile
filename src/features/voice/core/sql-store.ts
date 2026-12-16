@@ -29,7 +29,7 @@ export class VoiceSqlStore implements VoiceStore {
   }); }
   clearPending(id: string) { return this.serialize(async () => { await this.db.runAsync('DELETE FROM voice_pending WHERE slot = 1 AND id = ?', id); }); }
   append(batch: Batch) { return this.serialize(async () => {
-    if (!batch.id || !batch.messages.length || batch.messages.some(m => m.role !== 'user' || !m.id || !m.content || !Number.isFinite(m.at))) throw new Error('저장할 발언을 확인하지 못했어요.');
+    if (!batch.id || !batch.messages.length || batch.messages.some(m => !['user','assistant'].includes(m.role) || !m.id || !m.content || !Number.isFinite(m.at))) throw new Error('저장할 발언을 확인하지 못했어요.');
     const payload = canonical(batch), oldest = Math.min(...batch.messages.map(m => m.at));
     await this.db.runAsync('INSERT OR IGNORE INTO voice_batches(id, payload, created_at) VALUES (?, ?, ?)', batch.id, payload, oldest);
     const row = await this.db.getFirstAsync<{payload: string}>('SELECT payload FROM voice_batches WHERE id = ?', batch.id);

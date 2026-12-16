@@ -1,5 +1,5 @@
 import { Canvas, Fill, Shader, Skia } from '@shopify/react-native-skia';
-import { useState, type ComponentProps } from 'react';
+import { memo, useState, type ComponentProps } from 'react';
 import { StyleSheet } from 'react-native';
 import Animated from 'react-native-reanimated';
 
@@ -21,11 +21,11 @@ half4 main(float2 pixel) {
   return half4(tint * edges, edges);
 }`)!;
 
-export function ConversationBackdrop({style}: Pick<ComponentProps<typeof Animated.View>, 'style'>) {
+export const ConversationBackdrop = memo(function ConversationBackdrop({style}: Pick<ComponentProps<typeof Animated.View>, 'style'>) {
   const [size, setSize] = useState({width: 0, height: 0});
   return <Animated.View style={[StyleSheet.absoluteFill, style]} pointerEvents="none" onLayout={event => setSize(event.nativeEvent.layout)}>
     <Canvas style={StyleSheet.absoluteFill} accessible={false}>
       <Fill><Shader source={material} uniforms={{size: [size.width, size.height]}} /></Fill>
     </Canvas>
   </Animated.View>;
-}
+});

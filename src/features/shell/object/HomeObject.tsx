@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { memo, useCallback, useEffect, useState } from 'react';
 import { AppState, StyleSheet, View } from 'react-native';
 import { useIsFocused } from 'expo-router';
 import { Canvas, Rect, Shader, Skia } from '@shopify/react-native-skia';
@@ -6,7 +6,9 @@ import { GestureDetector, GestureStateManager, useManualGesture, type GestureTou
 import { cancelAnimation, useDerivedValue, useFrameCallback, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import { clamp, fitPose, grip, moveGrip, type Grip, type Pose } from './interaction';
 import { advanceMotion, contactFalloff, elasticPull, hitsBody, isRestingAt, placementIdleMs, releaseImpulse, restingMotion, projectLanding } from './elasticity';
-import { objectShader } from './shader';
+import { objectSizes, useObjectSize } from './useObjectSize';
+import { armTips, extendedArmMargin, idlePlay, type ArmMode } from './arms';
+import { glowRadius, objectShader } from './shader';
 
 const material = (() => {
   const effect = Skia.RuntimeEffect.Make(objectShader);
@@ -19,13 +21,14 @@ function points(event: GestureTouchEvent) {
   return event.allTouches.map(p => ({ identifier: p.id, pageX: p.absoluteX, pageY: p.absoluteY }));
 }
 
-export function HomeObject() {
+export const HomeObject = memo(function HomeObject({mode}: {mode: ArmMode}) {
   const focused = useIsFocused();
   const [foreground, setForeground] = useState(AppState.currentState === 'active');
   const [size, setSize] = useState({ width: 1, height: 1 });
   const reduced = useReducedMotion();
   // Measured from the user's mirrored Tolan home: body diameter / screen width = .324.
-  const radius = Math.max(1, Math.min(size.width * .162, size.height * .28));
+  const {size: preferredSize} = useObjectSize();
+  const radius = objectSizes[preferredSize] * Math.max(1, Math.min(size.width * .162, size.height * .28));
   const bounds = { ...size, radius };
   const motion = useSharedValue(restingMotion);
   const scale = useSharedValue(1);
@@ -34,6 +37,10 @@ export function HomeObject() {
   const grabbedAt = useSharedValue({x: 0, y: 0});
   const held = useSharedValue(0), pulse = useSharedValue(0);
   const touch = useSharedValue<Touch | null>(null);
+  const quietSince = useSharedValue<number | null>(null);
+  const arms = useSharedValue(0);
+  const gestureTime = useSharedValue(0);
+  const thought = useSharedValue(0);
   const idleWeight = useSharedValue(1);
   const idle = useDerivedValue(() => reduced ? { x: 0, y: 0 } : {
     x: Math.sin(motion.get().time * .83) * 3.5 * idleWeight.get(),
@@ -42,11 +49,12 @@ export function HomeObject() {
   const reset = useCallback(() => {
     touch.set(null);
     settledAt.set(null);
+    quietSince.set(null); arms.set(0); gestureTime.set(0); thought.set(0);
     cancelAnimation(idleWeight); idleWeight.set(1);
     for (const value of [held, pulse]) { cancelAnimation(value); value.set(0); }
     motion.set(restingMotion);
     cancelAnimation(scale); scale.set(1);
-  }, [held, idleWeight, motion, pulse, settledAt, scale, touch]);
+  }, [arms, gestureTime, thought, quietSince, held, idleWeight, motion, pulse, settledAt, scale, touch]);
   useEffect(() => {
     const sub = AppState.addEventListener('change', state => setForeground(state === 'active'));
     return () => sub.remove();
@@ -67,8 +75,26 @@ export function HomeObject() {
         if (reduced) motion.set(restingMotion);
       }
     }
-    if (reduced) return;
     const dt = clamp((info.timeSincePreviousFrame ?? 0) / 1000, 0, .1);
+    const quiet = mode === 'idle' && !current && !reduced && Math.hypot(m.vx, m.vy) < 5;
+    const since = quiet ? quietSince.get() ?? info.timestamp : null;
+    if (quietSince.get() !== since) quietSince.set(since);
+    const play = since !== null && idlePlay((info.timestamp - since) / 1000);
+    const target = !current && (mode === 'thinking' || play) ? 1 : 0;
+    const previous = arms.get();
+    if (previous || target) {
+      if (!reduced) gestureTime.set(gestureTime.get() + dt);
+      const pose = mode === 'thinking' ? 1 : 0;
+      if (target && thought.get() !== pose) {
+        const blend = reduced || !previous ? 1 : -Math.expm1(-dt * 7);
+        thought.set(thought.get() + (pose - thought.get()) * blend);
+      }
+    } else if (gestureTime.get()) gestureTime.set(0);
+    if (previous !== target) {
+      const next = previous + (target - previous) * -Math.expm1(-dt * (target ? 5 : 9));
+      arms.set(reduced || Math.abs(next - target) < .002 ? target : next);
+    }
+    if (reduced) return;
     const r = radius * scale.get();
     const limits = {x: Math.max(0, size.width / 2 - r), y: Math.max(0, size.height / 2 - r)};
     motion.set(advanceMotion(m, current?.pose ?? null, held.get(), contact.get(), r, dt, rest, grabbedAt.get(), limits));
@@ -92,17 +118,20 @@ export function HomeObject() {
     const gain = clamp(clearance / (.5 * r), 0, 1);
     return {centerX, centerY, sx, sy, pull: {x: pull.x * gain, y: pull.y * gain}, r};
   });
+  const tips = useDerivedValue(() => armTips(arms.get(), reduced ? 1.5 : gestureTime.get(), thought.get()));
   const uniforms = useDerivedValue(() => {
     const {centerX, centerY, pull, sx, sy} = geometry.get();
     const m = motion.get();
     return {size: [size.width, size.height], offset: [centerX, centerY], radius, scale: scale.get(),
+      arms: arms.get(), armTips: [...tips.get()],
       wallScale: [sx, sy], pull: [pull.x, pull.y], contactFalloff, roll: m.roll.position, contact: [contact.get().x, contact.get().y], time: m.time,
       held: held.get(), pulse: pulse.get(), reduced: reduced ? 1 : 0,
-      blur: [clamp(m.vx * .012, -20, 20), clamp(m.vy * .012, -20, 20)]};
+      blur: [clamp(m.vx * .003, -5, 5), clamp(m.vy * .003, -5, 5)]};
   });
   const paintBounds = useDerivedValue(() => {
     const {centerX, centerY, pull, r} = geometry.get();
-    const extent = Math.ceil(r * (1.65 + 2 * Math.hypot(pull.x, pull.y)) + 30);
+    const objectExtent = r * (1.65 + extendedArmMargin * arms.get() + 2 * Math.hypot(pull.x, pull.y)) + 30;
+    const extent = Math.ceil(Math.max(r * glowRadius, objectExtent));
     return {x: size.width / 2 + centerX - extent, y: size.height / 2 + centerY - extent, width: 2 * extent, height: 2 * extent};
   });
   function catchPose(): Pose {
@@ -166,7 +195,7 @@ export function HomeObject() {
       if (!p) { GestureStateManager.fail(event.handlerTag); return; }
       const dx = (p.x - size.width / 2 - centerX) / (r * sx);
       const dy = (p.y - size.height / 2 - centerY) / (r * sy);
-      if (!hitsBody(dx, dy, pull, contact.get())) { GestureStateManager.fail(event.handlerTag); return; }
+      if (!hitsBody(dx, dy, pull, contact.get(), arms.get() > .1 ? tips.get() : undefined)) { GestureStateManager.fail(event.handlerTag); return; }
       contact.set(withTiming({x: clamp(dx, -1, 1), y: clamp(dy, -1, 1)}, {duration: reduced ? 0 : 70}));
       cancelAnimation(scale);
       const pose = catchPose();
@@ -198,5 +227,5 @@ export function HomeObject() {
     }}>
     <Canvas pointerEvents="none" accessible={false} style={StyleSheet.absoluteFill}><Rect rect={paintBounds}><Shader source={material} uniforms={uniforms} /></Rect></Canvas>
   </View></GestureDetector>;
-}
+});
 const s = StyleSheet.create({ stage: { flex: 1, minHeight: 160, overflow: 'hidden' } });

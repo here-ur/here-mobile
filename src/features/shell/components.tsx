@@ -17,8 +17,8 @@ export function Scene({children, background, stage, glow = true}: {children: Rea
   useEffect(() => { const sub = AppState.addEventListener('change', state => setActive(state === 'active')); return () => sub.remove(); }, []);
   return <View style={ui.screen}>{background}{glow && <VoiceGlow active={focused && active} pointerEvents="none" style={StyleSheet.absoluteFill} />}{stage}<SafeAreaView style={ui.safe} pointerEvents="box-none">{children}</SafeAreaView></View>;
 }
-export function BackHeader({title, children}: {title: string; children?: ReactNode}) {
-  return <View style={ui.header}><IconButton name={{ios: 'chevron.left', android: 'arrow_back'}} label="홈으로" onPress={() => router.canGoBack() ? router.back() : router.replace('/')} /><Text style={ui.headerTitle}>{title}</Text><View style={ui.headerTrailing}>{children}</View></View>;
+export function BackHeader({title, children, backLabel = '홈으로'}: {title: string; backLabel?: string; children?: ReactNode}) {
+  return <View style={ui.header}><IconButton name={{ios: 'chevron.left', android: 'arrow_back'}} label={backLabel} onPress={() => router.canGoBack() ? router.back() : router.replace('/')} /><Text style={ui.headerTitle}>{title}</Text><View style={ui.headerTrailing}>{children}</View></View>;
 }
 export const ui = StyleSheet.create({
   screen: {flex: 1, backgroundColor: t.background}, safe: {flex: 1},

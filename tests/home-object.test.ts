@@ -4,6 +4,8 @@ import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import CanvasKitInit from 'canvaskit-wasm';
 import { fitPose, grip, moveGrip } from '../src/features/shell/object/interaction.ts';
+import { armMode, armTips, idlePlay } from '../src/features/shell/object/arms.ts';
+import { hitsBody } from '../src/features/shell/object/elasticity.ts';
 import { objectShader } from '../src/features/shell/object/shader.ts';
 
 const bounds = { width: 393, height: 530, radius: 106 };
@@ -62,7 +64,6 @@ test('home material compiles with the Skia runtime shader compiler', async () =>
 
 // The stretched tail lies outside the resting circle; its narrow side does not.
 test('a diagonal stretch can be grabbed along its tail', async () => {
-  const { hitsBody } = await import('../src/features/shell/object/elasticity.ts');
   const pull = { x: .3, y: .3 };
   assert.ok(hitsBody(-1.05, -1.05, pull, { x: 0, y: 0 }));
   assert.ok(!hitsBody(.95, -.95, pull, { x: 0, y: 0 }));
@@ -181,4 +182,32 @@ test('a flick keeps coasting as speed falls, a gentle placement has little runou
   }
   const low = sample(30), high = sample(120);
   assert.ok(Math.abs(low.x - high.x) < 1e-6 && Math.abs(low.vx - high.vx) < 1e-6);
+});
+
+test('arms play only during a quiet home interval or while a reply is pending', () => {
+  assert.equal(armMode(true, false, 'idle'), 'idle');
+  assert.equal(armMode(false, false, 'idle'), 'hidden');
+  for (const phase of ['preparing', 'listening', 'speaking', 'ending']) {
+    assert.equal(armMode(true, false, phase), 'hidden');
+  }
+  assert.equal(armMode(false, false, 'thinking'), 'thinking');
+  assert.equal(armMode(false, true, 'idle'), 'thinking');
+  assert.deepEqual([0, 6.5, 12, 22.5].map(idlePlay), [false, true, false, true]);
+});
+
+test('a visible hand accepts a grab outside the resting circle', () => {
+  const still = {x: 0, y: 0};
+  const hands = armTips(1, 1, 0);
+  for (const [x, y] of [[-hands[0], hands[1]], [hands[2], hands[3]]]) {
+    assert.equal(hitsBody(x, y, still, still, hands), true);
+    assert.equal(hitsBody(x, y, still, still), false);
+  }
+});
+
+test('arms tuck away at rest and settle into distinct play and thinking poses', () => {
+  assert.deepEqual(armTips(0, 2, 1), [.57,.40,.57,.40]);
+  const playing = armTips(1, 2, 0), thinking = armTips(1, 2, 1);
+  assert.ok(thinking[3] < playing[3] && thinking[2] < playing[2]);
+  const early = armTips(.13, 0, 0);
+  assert.ok(early[0] > early[2]);
 });

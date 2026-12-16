@@ -9,7 +9,7 @@ export const initialVoice: VoiceState = {
 export type Credentials = {base: string; token: string; user: string; expires: number; callId?: string};
 export type Event = Record<string, unknown>;
 export type Message = {role: 'user' | 'assistant'; content: string};
-export type Batch = {id: string; messages: {id: string; role: 'user'; content: string; at: number}[]};
+export type Batch = {id: string; messages: {id: string; role: Message['role']; content: string; at: number}[]};
 export type PendingCall = {id: string; uncertain: boolean};
 export interface VoiceStore {
   pending(): Promise<PendingCall | null>;
@@ -26,7 +26,8 @@ export interface Clock {
   sleep(ms: number, signal?: AbortSignal): Promise<void>;
 }
 export interface Transport {
-  prepare(signal: AbortSignal): Promise<string>;
+  prepareOffer(signal: AbortSignal): Promise<string>;
+  attachMicrophone(signal: AbortSignal): Promise<void>;
   answer(sdp: string): Promise<void>;
   send(event: Event): boolean;
   mute(value: boolean): void;

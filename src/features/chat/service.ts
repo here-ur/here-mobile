@@ -33,7 +33,7 @@ export function createChat(user: string) {
       if (!row) return null;
       const value = JSON.parse(row.payload) as ChatDocument;
       const cutoff = Date.now()-30*86400_000;
-      return {messages: value.messages.filter(m => m.at > cutoff), outbox: value.outbox.filter(b => b.messages.every(m => m.at > cutoff)), pending: value.pending && value.pending.userAt > cutoff ? value.pending : null};
+      return {queued: (value.queued ?? []).filter(m => m.at > cutoff), messages: value.messages.filter(m => m.at > cutoff), outbox: value.outbox.filter(b => b.messages.every(m => m.at > cutoff)), pending: value.pending && value.pending.userAt > cutoff ? value.pending : null};
     },
     async save(value) { await (await database()).runAsync('INSERT OR REPLACE INTO chat_document(slot,payload) VALUES(1,?)', JSON.stringify(value)); },
   }, async request(path, body, signal) {

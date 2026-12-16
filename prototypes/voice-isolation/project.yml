@@ -1,0 +1,31 @@
+name: HereVoiceLab
+options:
+  deploymentTarget:
+    iOS: "17.0"
+targets:
+  HereVoiceLab:
+    type: application
+    platform: iOS
+    sources:
+      - Sources
+      - path: Local/Models
+        buildPhase: resources
+      - path: Local/Fixtures
+        buildPhase: resources
+    dependencies:
+      - framework: Local/onnxruntime.xcframework
+        embed: false
+      - sdk: Accelerate.framework
+      - sdk: CoreML.framework
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.here.prototype.voiceisolation
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Here Voice Lab
+        INFOPLIST_KEY_NSMicrophoneUsageDescription: 등록할 목소리와 주변 소리를 기기에서 분리해 비교해요.
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        SWIFT_OBJC_BRIDGING_HEADER: Sources/Isolator.h
+        SWIFT_VERSION: "5.0"
+        CLANG_CXX_LANGUAGE_STANDARD: c++17
+        TARGETED_DEVICE_FAMILY: "1"

@@ -1,3 +1,5 @@
+import { hitsArm, type ArmTips } from './arms.ts';
+
 export const restingBody = { x: 0, y: 0, vx: 0, vy: 0 };
 
 // Exact solution of a damped spring for a stationary target during one frame.
@@ -41,18 +43,24 @@ export const contactFalloff = .6;
 type Vector = { x: number; y: number };
 
 // Match the inverse stretch in objectShader before applying the touch margin.
-export function hitsBody(dx: number, dy: number, pull: Vector, contact: Vector) {
+export function hitsBody(dx: number, dy: number, pull: Vector, contact: Vector, tips?: ArmTips) {
   'worklet';
   const strain = Math.hypot(pull.x, pull.y);
-  if (strain < .00001) return Math.hypot(dx, dy) <= 1.16;
-  const ax = pull.x / strain, ay = pull.y / strain;
-  const along = dx * ax + dy * ay + strain;
-  const across = dy * ax - dx * ay;
-  const side = across - (contact.y * ax - contact.x * ay) * .8;
-  const extension = strain * (.45 + .55 * Math.exp(-side * side * contactFalloff));
-  const halfReach = .5 * extension;
-  const unstretched = (along - halfReach) / (1 + halfReach);
-  return Math.hypot(unstretched, across) <= 1.16;
+  if (strain >= .00001) {
+    const ax = pull.x / strain, ay = pull.y / strain;
+    const along = dx * ax + dy * ay + strain;
+    const across = dy * ax - dx * ay;
+    const side = across - (contact.y * ax - contact.x * ay) * .8;
+    const extension = strain * (.45 + .55 * Math.exp(-side * side * contactFalloff));
+    const halfReach = .5 * extension;
+    const unstretched = (along - halfReach) / (1 + halfReach);
+    dx = ax * unstretched - ay * across;
+    dy = ay * unstretched + ax * across;
+  }
+  if (Math.hypot(dx, dy) <= 1.16) return true;
+  if (!tips) return false;
+  const side = dx < 0 ? 0 : 2;
+  return hitsArm(Math.abs(dx), dy, tips[side], tips[side+1]);
 }
 
 const openSpace = {x: Infinity, y: Infinity};

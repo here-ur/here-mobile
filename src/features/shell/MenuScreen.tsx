@@ -1,37 +1,82 @@
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import Animated, { SlideInLeft, useReducedMotion } from 'react-native-reanimated';
+import { useCallback, useState } from 'react';
+import { Alert, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import Animated, { Easing, FadeInLeft, useReducedMotion } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { router } from 'expo-router';
+import { router, useFocusEffect, useIsFocused } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
+import { VoiceQuotaGauge } from './VoiceQuotaGauge';
+import { isVoiceQuota, type VoiceQuota } from '../voice/core/quota';
 import { useApp } from './AppProvider';
 import { BackHeader, IconButton, Scene, ui, type IconName } from './components';
+import { api } from '../../services/auth';
 import { theme as t } from '../../ui/theme';
+const drawerEnter = FadeInLeft.duration(180).easing(Easing.out(Easing.cubic))
+  .withInitialValues({opacity: 1, transform: [{translateX: -32}]});
+
 export default function MenuScreen() {
   const app = useApp();
+  const focused = useIsFocused();
   const reduced = useReducedMotion();
   function close() {
     if (router.canGoBack()) router.back();
     else router.replace('/');
   }
-  const rows: {title: string; detail: string; icon: IconName; footer?: boolean; action(): void}[] = [
-    {title: '대화 기록', detail: '지난 이야기를 보고 이어서 대화해요', icon: {ios: 'bubble.left.and.bubble.right', android: 'forum'}, action: () => void app.openChat()},
-    {title: '음성 대화', detail: app.live ? '진행 중인 대화로 돌아가요' : '편하게 말로 들려주세요', icon: {ios: 'waveform', android: 'graphic_eq'}, action: () => void app.begin()},
-    {title: '내 계정', detail: app.session ? '로그인 정보와 계정 관리' : '기존 Here 계정으로 로그인', icon: {ios: 'person.crop.circle', android: 'account_circle'}, action: app.openAccount, footer: true},
+  const token = app.session?.access_token;
+  const [quota, setQuota] = useState<VoiceQuota | null>(null);
+  useFocusEffect(useCallback(() => {
+    let active = true;
+    setQuota(null);
+    if (token) api('/api/quota', token).then(({voice}) => {
+      if (active && isVoiceQuota(voice)) setQuota(voice);
+    }).catch(() => {});
+    return () => {active = false;};
+  }, [token]));
+  function help() {
+    Alert.alert('도움받기는 준비 중이에요', '자살예방상담전화 109로 연결할 수 있어요.', [
+      {text: '닫기', style: 'cancel'},
+      {text: '전화하기', onPress: () => { void Linking.openURL('tel:+82109?oai_link_source=model_response_hotline')
+        .catch(() => Alert.alert('이 기기에서 전화를 열 수 없어요.')); }},
+    ]);
+  }
+  type Item = {title: string; icon: IconName; action(): void; status?: string};
+  const primary: Item[] = [
+    {title: '리포트', icon: {ios: 'calendar', android: 'calendar_month'}, action: () => router.push('/report')},
+    {title: '친구', icon: {ios: 'person.2', android: 'group'}, status: '준비 중', action: () => Alert.alert('친구는 준비 중이에요')},
+    {title: '도움받기', icon: {ios: 'lifepreserver', android: 'support'}, status: '준비 중', action: help},
+    {title: '오브젝트 꾸미기', icon: {ios: 'slider.horizontal.3', android: 'tune'}, action: () => router.push('/appearance')},
   ];
-  return <View style={s.overlay} accessibilityViewIsModal>
+  const conversations: Item[] = [
+    {title: '대화 기록', icon: {ios: 'bubble.left.and.bubble.right', android: 'forum'}, action: () => void app.openChat()},
+    {title: '음성 대화', icon: {ios: 'waveform', android: 'graphic_eq'}, action: () => void app.begin()},
+  ];
+  const account: Item[] = [
+    {title: '설정', icon: {ios: 'gearshape', android: 'settings'}, action: () => router.push('/settings')},
+    {title: '내 계정', icon: {ios: 'person.crop.circle', android: 'account_circle'}, action: app.openAccount},
+  ];
+  function row(item: Item) {
+    return <Pressable key={item.title} onPress={item.action} accessibilityRole="button"
+      accessibilityLabel={item.title} accessibilityHint={item.status} style={({pressed}) => [s.row, pressed && ui.pressed]}>
+      <SymbolView name={item.icon} size={22} tintColor={t.secondary} />
+      <Text style={[ui.title, ui.rowText]}>{item.title}</Text>
+      {item.status && <Text style={ui.secondary}>{item.status}</Text>}
+    </Pressable>;
+  }
+  return <View style={s.overlay} accessibilityViewIsModal={focused} accessibilityElementsHidden={!focused} importantForAccessibility={focused ? 'auto' : 'no-hide-descendants'}>
     <Pressable style={StyleSheet.absoluteFill} accessible={false} onPress={close} />
-    <Animated.View style={s.panel} entering={reduced ? undefined : SlideInLeft.duration(220)}>
+    <Animated.View style={s.panel} entering={reduced ? undefined : drawerEnter}>
       <SafeAreaView style={s.safe} edges={['top', 'bottom', 'left']}>
         <View style={s.heading}><Text accessibilityRole="header" style={ui.title}>메뉴</Text>
           <IconButton name={{ios: 'xmark', android: 'close'}} label="메뉴 닫기" onPress={close} size={19} />
         </View>
         <ScrollView contentContainerStyle={s.rows}>
-          {rows.map(row => <Pressable key={row.title} onPress={row.action} accessibilityRole="button" accessibilityLabel={row.title}
-            style={({pressed}) => [ui.row, row.footer && s.account, pressed && ui.pressed]}>
-            <SymbolView name={row.icon} size={24} tintColor={t.secondary} />
-            <View style={ui.rowText}><Text style={ui.title}>{row.title}</Text><Text style={ui.secondary}>{row.detail}</Text></View>
-            <SymbolView name={{ios: 'chevron.right', android: 'chevron_right'}} size={14} tintColor={t.muted} />
-          </Pressable>)}
+          {primary.map(row)}
+          <View style={s.group}>{conversations.map(row)}</View>
+          <View style={[s.group, s.account]}>{account.map(row)}
+            {!!token && <View style={s.quota}>{quota && <>
+              <Text style={ui.secondary}>남은 음성 대화</Text>
+              <View style={s.gauges}><VoiceQuotaGauge period={quota.day} /><VoiceQuotaGauge period={quota.week} weekly /></View>
+            </>}</View>}
+          </View>
           {!!app.error && <Text style={ui.notice}>{app.error}</Text>}
         </ScrollView>
       </SafeAreaView>
@@ -52,6 +97,9 @@ const s = StyleSheet.create({
   safe: {flex: 1},
   heading: {height: 68, paddingLeft: 24, paddingRight: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between'},
   rows: {flexGrow: 1, paddingHorizontal: 24, paddingBottom: 12},
-  account: {marginTop: 'auto', borderBottomWidth: 0, borderTopWidth: StyleSheet.hairlineWidth, borderColor: t.border},
+  row: {minHeight: 52, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', gap: 16},
+  account: {marginTop: 'auto'}, quota: {minHeight: 87, gap: 10, paddingVertical: 10},
+  gauges: {flexDirection: 'row', flexWrap: 'wrap', gap: 10},
+  group: {marginVertical: 12, paddingTop: 10, borderTopWidth: StyleSheet.hairlineWidth, borderColor: t.border},
   content: {padding: 28},
 });
