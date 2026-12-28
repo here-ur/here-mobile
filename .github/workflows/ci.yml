@@ -1,16 +1,54 @@
-name: Mobile
+# 바뀐 쪽만 검사한다. server/ 밖이 바뀌면 앱, server/가 바뀌면 서버. 이 파일이 바뀌면 둘 다
+name: CI
 on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
+    branches: [dev, main]
 permissions:
   contents: read
 concurrency:
   group: mobile-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 jobs:
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      app: ${{ steps.files.outputs.app }}
+      server: ${{ steps.files.outputs.server }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      # 체크아웃한 커밋은 합친 결과라서, 첫 번째 부모와 비교하면 이번에 바뀐 파일이 나온다
+      - id: files
+        run: |
+          files="$(git diff --name-only HEAD^1 HEAD)"
+          echo "$files"
+          if grep -qvE '^server/' <<< "$files"; then echo "app=true" >> "$GITHUB_OUTPUT"; fi
+          if grep -qE '^(server/|\.github/workflows/ci\.yml$)' <<< "$files"; then echo "server=true" >> "$GITHUB_OUTPUT"; fi
+
+  server:
+    needs: changes
+    if: needs.changes.outputs.server == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - run: ./gradlew --no-daemon test bootJar
+
   mobile:
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -25,6 +63,8 @@ jobs:
       - run: npm run export:ios
       - run: npm run export:android
   android-native:
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:

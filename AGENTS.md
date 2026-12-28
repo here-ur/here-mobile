@@ -2,10 +2,13 @@ This is an Expo/React Native mobile application. Prioritize mobile-first pattern
 
 ## Here mobile scope
 
-- This is the standalone `here-mobile` repository. Install at the repository root with `npm ci`. The Next.js web app and backend remain in the separate `here-ur/here` repository.
+- This repository holds the mobile app (repository root) and the Spring backend (`server/`). Install the app at the repository root with `npm ci`. The existing Next.js web app stays in the separate `here-ur/here` repository.
+- **Before changing anything under `server/`, read `server/AGENTS.md`.** Before adding or changing SQL, read `server/docs/DATABASE.md`: files merged to `dev` run on the development database automatically.
+- Put app changes in `src/` and server changes in `server/`. When a feature needs both, change both in one pull request.
+- Branch from `dev` and open pull requests to `dev`. `main` only receives pull requests from `dev`.
 - Native screens use React Native and Expo Router. Do not copy Framework7, DOM or CSS components from the web app. Preserve measured designs when porting approved screens. The cat visual concept was retired on 2026-12-07; do not treat cat artwork as the approved direction for new screens.
 - Preserve the existing personality, relationship and speech-style instructions. Keep behavior identity, voice profile and visual presentation independent; do not invent a replacement personality or visual concept. Follow `docs/architecture/behavior-and-presentation.md` and `natural-conversation.md` for the current design contracts.
-- Keep the existing web server and API contracts. Provider API keys stay on the server. `app.config.ts` and its `extra` values are public.
+- Keep the existing API contracts: older app versions and the web app still call them. Add new endpoints or fields instead of changing or removing them. Provider API keys stay on the server. `app.config.ts` and its `extra` values are public.
 - Start from the development environment. Do not change the deployed app, production database, or submit a store build as part of local setup.
 - `ios/` and `android/` are generated and ignored. Local simulator builds are supported with `npm run ios`; EAS is for subsequent shared builds and distribution.
 - The voice-test UI follows Libraries.dev Voice: dark neutral surfaces, restrained typography and a shared React Native/Skia adaptation of VoiceGlow. Cat artwork has been removed. The official React Native port is not used; shared TypeScript owns conversation behavior and visualization. Local Swift/Kotlin adapters own only OS audio, lifecycle and migration. Keep the vendored MIT notice and pinned upstream revision. `assets/icon.png` is still the Expo template icon and must be replaced before store submission.

@@ -6,7 +6,7 @@ import java.util.Set;
 import ur.here.common.ai.PromptSections;
 
 /**
- * 호야의 대화 지시문 원본. 글은 저장소 루트 prompts/의 사본이다(원본이 바뀌면 테스트가 알려 준다).
+ * 호야의 대화 지시문 원본. 글은 resources/prompts/companion/에 있다.
  */
 public final class CompanionPrompts {
 

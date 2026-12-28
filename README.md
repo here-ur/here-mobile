@@ -1,7 +1,7 @@
 # Here 모바일
 
 Expo SDK 58 / React Native 기반 iOS·Android 공통 대화 앱. iOS부터 실제 대화를 검증한다.
-웹과 서버는 별도 [here-ur/here](https://github.com/here-ur/here) 저장소에 유지한다.
+서버(Spring)는 [server/](server/AGENTS.md)에 있다. 기존 웹은 별도 [here-ur/here](https://github.com/here-ur/here) 저장소에 유지한다.
 
 ## 현재 구현
 

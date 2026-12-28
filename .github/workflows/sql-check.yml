@@ -1,0 +1,40 @@
+# PR에서 SQL 파일(DB 구조 변경)의 이름·번호·위험한 변경을 검사한다. 규칙은 server/docs/DATABASE.md
+# db-확인 라벨을 붙이거나 떼면 다시 검사한다.
+name: SQL
+on:
+  pull_request:
+    branches: [dev]
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+permissions:
+  contents: read
+  pull-requests: write   # 리뷰어 지정
+concurrency:
+  group: sql-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+env:
+  GH_TOKEN: ${{ github.token }}
+  PR: ${{ github.event.pull_request.number }}
+  SQL_DIR: server/src/main/resources/db/migration/
+jobs:
+  sql:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+      - run: node --test server/scripts/check-migrations.test.mjs
+      # 먼저 올린 PR(번호가 작은 쪽)만 본다. 서로 막으면 둘 다 합칠 수 없다
+      - name: 먼저 올린 PR의 SQL 파일 모으기
+        run: |
+          gh pr list --base dev --state open --limit 100 --json number,files \
+            --jq '.[] | select(.number < (env.PR | tonumber)) | .number as $n | .files[].path | select(startswith(env.SQL_DIR)) | "\($n) \(.)"' > "$RUNNER_TEMP/others.txt"
+          cat "$RUNNER_TEMP/others.txt"
+      - name: SQL이 바뀌었으면 리뷰어 지정
+        if: github.event.pull_request.user.login != 'LminWoo99'
+        run: |
+          if ! git diff --quiet HEAD^1 HEAD -- "$SQL_DIR"; then gh pr edit "$PR" --add-reviewer LminWoo99; fi
+      - name: SQL 파일 확인
+        env:
+          ALLOW_RISKY: ${{ contains(github.event.pull_request.labels.*.name, 'db-확인') && 'true' || '' }}
+        run: node server/scripts/check-migrations.mjs --base=HEAD^1 --others="$RUNNER_TEMP/others.txt" ${ALLOW_RISKY:+--allow-risky}

@@ -29,7 +29,7 @@ src/main/java/ur/here/
     scheduling/         타이머: SerialScheduler(포트), ExecutorSerialSchedulerFactory(구현)
 ```
 
-AI 지시문(요약·정리 등 백엔드용)은 코드 문자열이 아니라 `src/main/resources/prompts/*.md` 파일에 둔다. `PromptText.load`가 마크다운처럼 읽는다(줄바꿈 한 번은 이어 쓰기, 빈 줄은 문단 나눔). 지시문마다 버전 상수를 두고, 파일을 고치면 버전을 올리라고 테스트가 알려 준다(예: `ConversationSummaryWorkerTest`). 호야 캐릭터 대화 지시문의 원본은 저장소 루트의 `prompts/`(Next와 공용)이고, 서버는 `resources/prompts/companion/`의 복사본을 쓴다. 둘이 다르면 `CompanionPromptsTest`가 실패한다.
+AI 지시문(요약·정리 등 백엔드용)은 코드 문자열이 아니라 `src/main/resources/prompts/*.md` 파일에 둔다. `PromptText.load`가 마크다운처럼 읽는다(줄바꿈 한 번은 이어 쓰기, 빈 줄은 문단 나눔). 지시문마다 버전 상수를 두고, 파일을 고치면 버전을 올리라고 테스트가 알려 준다(예: `ConversationSummaryWorkerTest`). 호야 캐릭터 대화 지시문의 원본은 `resources/prompts/companion/`이다. 기존 웹은 `here` 저장소의 `prompts/`를 따로 쓰며 서로 맞추지 않는다.
 
 ### 역할 폴더 (지금은 `chat`만)
 
@@ -63,7 +63,7 @@ AI 지시문(요약·정리 등 백엔드용)은 코드 문자열이 아니라 `
 | 여러 엔티티를 모아 하는 계산 | 값 객체(일급 컬렉션) | `VoiceUsage.of(통화들, 한도, 지금).remainingSeconds()` |
 | 트랜잭션·저장·외부 호출·순서 | 서비스(`service/`) | `VoiceWatchServiceImpl`, `VoiceWatcher` |
 
-- 업무 규칙을 DB 함수(SQL)에 새로 만들지 않는다. `supabase/migrations`의 DB 함수에 있는 규칙은 Supabase 구조 때문에 거기 있던 것이라, 그 영역을 옮길 때 위 표대로 Java로 옮긴다.
+- 업무 규칙을 DB 함수(SQL)에 새로 만들지 않는다. `here` 저장소 `supabase/migrations`의 DB 함수에 있는 규칙은 Supabase 구조 때문에 거기 있던 것이라, 그 영역을 옮길 때 위 표대로 Java로 옮긴다.
 - 시간은 `java.time.Clock`을 주입받는다(`Instant.now()` 직접 호출 금지).
 
 ## 새 도메인(또는 API)을 옮길 때 순서
