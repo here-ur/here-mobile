@@ -1,0 +1,25 @@
+{"run":"pilot","version":"v1.4","turn":0,"ms":null,"user":"","reply":"","pending":"","contexts":0,"delegates":0}
+{"run":"pilot","version":"v1.5","turn":0,"connectMs":4303,"ms":5785,"user":"","reply":"안녕!","pending":"","contexts":0,"delegates":0}
+{"run":"pilot","version":"v1.5","turn":1,"connectMs":4303,"ms":6673,"user":"나 요즘 퇴근[도예 배우기 시작했어","reply":"와, 퇴�<|start|>오, 퇴근하고 도예 배우기 시작했구나. 첫 수업에선 뭐 만들었어?","pending":"","contexts":4,"delegates":1}
+{"run":"pilot","version":"v1.5","turn":2,"connectMs":4303,"ms":4972,"user":"작은 접시 만들었는데 생각보다 잘 나왔어","reply":"첫 작품부터 진짜 뿌듯했겠다! 모양은 둥글게 만들었어, 아니면 좀 다른 모양이야?","pending":"","contexts":10,"delegates":2}
+{"run":"pilot","version":"v1.5","turn":3,"connectMs":4303,"ms":7750,"user":"넌 뭐 만들고 싶어","reply":"딱 감기는 두","pending":"","contexts":12,"delegates":2}
+{"run":"pilot","version":"v1.5","turn":4,"connectMs":4303,"ms":5016,"user":"너도 직접 만들어본 적 있어","reply":"본 적은 없어. 대신 네가 만든 거 듣는 건 정말 좋아. 그 접시 만들 때 어떤 순간이 제일 재밌었는지 얘기해줄래?","pending":"","contexts":15,"delegates":2}
+{"run":"recording","version":"v1.4","turn":0,"connectMs":1680,"ms":null,"user":"","reply":"","pending":"","mutedDeltas":0,"contexts":0,"delegates":0}
+{"run":"recording","version":"v1.4","turn":1,"connectMs":1680,"ms":6732,"user":"나 요즘 퇴근도의 배우기 시작했어","reply":"퇴근하고 뭐 배우기 시작했어?","pending":"","mutedDeltas":10,"contexts":4,"delegates":1}
+{"run":"recording","version":"v1.4","turn":2,"connectMs":1680,"ms":4302,"user":"작은 접시 만들었는데 생각보다 잘 나왔어","reply":"그거 진짜 뿌듯했겠다! 어떤 모양이나 색으로 만들었어?","pending":"","mutedDeltas":10,"contexts":9,"delegates":2}
+{"run":"recording","version":"v1.4","turn":3,"connectMs":1680,"ms":4424,"user":"넌 뭐 만들고 싶어","reply":"","pending":" 심플한 머그컵 같은 생활용 도자기나, 손자국이 살짝 남아 있는 작은 접시를 만들어 보고 싶어. 특히 가장자리가 살짝 울퉁불퉁불 되는 자연스러운 형태가 좋거든. 완벽하게 정갈한 모양보다 약간의 '삐뚤함'이 더 매력적이라서.","mutedDeltas":6,"contexts":12,"delegates":3}
+{"run":"recording","version":"v1.5","turn":0,"connectMs":3851,"ms":5082,"user":"","reply":"안녕!","pending":"","mutedDeltas":0,"contexts":0,"delegates":0}
+{"run":"recording","version":"v1.5","turn":1,"connectMs":3851,"ms":5695,"user":"나 요즘 퇴근도의 배우기 시작했어","reply":"갑자기 거 퇴근도 배우기 시작했다는 거 무슨 뜻이야? 뭐 배우는 중이야?","pending":"","mutedDeltas":6,"contexts":4,"delegates":1}
+{"run":"recording","version":"v1.5","turn":2,"connectMs":3851,"ms":6484,"user":"작은 접시 만들었는데 생각보다 잘 나왔어","reply":"모양으로 와, 진짜 뿌듯하겠다! 그 작은 접시는 어떤 모양으로 만들었어?","pending":"","mutedDeltas":10,"contexts":10,"delegates":2}
+{"run":"recording","version":"v1.5","turn":3,"connectMs":3851,"ms":10053,"user":"넌 뭐 만들고 싶어","reply":"세트로 맞 나는 옆으로 살짝 퍼진 작은 찻잔 만들고 싶어. 손에 잡히는 둥근 옆선이 마음에 들거든.","pending":"","mutedDeltas":19,"contexts":13,"delegates":3}
+{"run":"recording","version":"v1.5","turn":4,"connectMs":3851,"ms":4181,"user":"너도 직접 만들어 본 적 있어","reply":"나도 직접 직접 만들어 본 적은 없어. 그래도 하나 고르자면 손에 잡히는 둥근 옆선의 작은 찻잔이 좋아. 단정하면서도 따뜻한 느낌이라 같이 두면 딱일 것 같아.","pending":"","mutedDeltas":1,"contexts":15,"delegates":4}
+{"run":"full","version":"v1.4","turn":0,"connectMs":2350,"ms":4419,"user":"","reply":"안녕! 오늘 기분 어때?","pending":"","mutedDeltas":0,"contexts":0,"delegates":0}
+{"run":"full","version":"v1.4","turn":1,"connectMs":2350,"ms":5038,"user":"나 요즘 퇴근우예 배우기 시작했어","reply":"퇴근 후에 배우기 시작한 게 뭐야?","pending":"","mutedDeltas":0,"contexts":4,"delegates":1}
+{"run":"full","version":"v1.4","turn":2,"connectMs":2350,"ms":4311,"user":"작은 접시 만들었는데 생각보다 잘 나왔어","reply":"우와,","pending":"","mutedDeltas":0,"contexts":8,"delegates":2}
+{"run":"full","version":"v1.4","turn":3,"connectMs":2350,"ms":4444,"user":"넌 뭐 만들고?","reply":"나는 파본 적은 없지만, 고른다면 가장자리가 살짝 울퉁불퉁한 손맛 있는 작은 접시를 만들어보고 싶어. 왠지 그런 게 더 정감 있더라.","pending":"","mutedDeltas":4,"contexts":10,"delegates":3}
+{"run":"full","version":"v1.4","turn":4,"connectMs":2350,"ms":5266,"user":"너도 직접 만들어 본 적 있어","reply":"아니, 직접 만들어 본 적은 없어. 아까 말한 건 그냥 만들게 된다면 그런 접시를 고르고 싶다는 뜻이었어.","pending":"","mutedDeltas":3,"contexts":13,"delegates":4}
+{"run":"full","version":"v1.5","turn":0,"connectMs":3311,"ms":4483,"user":"","reply":"안녕!","pending":"","mutedDeltas":0,"contexts":0,"delegates":0}
+{"run":"full","version":"v1.5","turn":1,"connectMs":3311,"ms":7124,"user":"나 요즘 퇴근하고배우기 시작했어","reply":"와, 퇴근하고도 배우기 시작했다니 진짜 멋지다! 요즘 뭐 배우고 있어?","pending":"","mutedDeltas":11,"contexts":3,"delegates":1}
+{"run":"full","version":"v1.5","turn":2,"connectMs":3311,"ms":6128,"user":"작은 접시 만들었는데 생각보다 잘 나왔어","reply":"작은 접시는 형태나 색이 조금만 달라도 분위기가 확 달라질 것 같은데 어떤 색으로 만들었어?","pending":"","mutedDeltas":11,"contexts":8,"delegates":2}
+{"run":"full","version":"v1.5","turn":3,"connectMs":3311,"ms":5808,"user":"넌 뭐 만들고 싶어","reply":"나는 작은 접시에 색감이 자연스럽게 번지는 걸 담아보고 싶어. 한쪽이 살짝 비대칭인 모양에 은은한 유약이 번진 찻잔 같은 거 말이야. 반듯하지 않은 게 오히려 더 손맛이 느껴져서 좋더라구.","pending":"","mutedDeltas":9,"contexts":11,"delegates":3}
+{"run":"full","version":"v1.5","turn":4,"connectMs":3311,"ms":6822,"user":"너도 직접 만들어 본 적 있어","reply":"나는 직접 만들어 본 적은 없어. 방금 말한 건 내가 만들 수 있다면 고르고 싶은 모양이야.","pending":"","mutedDeltas":10,"contexts":14,"delegates":4}

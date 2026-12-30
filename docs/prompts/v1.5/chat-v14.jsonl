@@ -1,0 +1,32 @@
+{"id":"everyday","turn":1,"content":"아 분명 일찍 퇴근했는데 벌써 열한 시야","model":"openai/gpt-6-luna","reply":"저녁엔 뭐 했어?","ms":4722,"analyses":1,"generations":1,"searches":0,"fallback":false}
+{"id":"everyday","turn":2,"content":"저녁 먹고 쇼파에 잠깐 누웠거든","model":"openai/gpt-6-luna","reply":"눈 떠 보니 열한 시였어?","ms":2771,"analyses":1,"generations":1,"searches":0,"fallback":false}
+{"id":"everyday","turn":3,"content":"눈 떠보니 이 시간임 ㅋㅋ","model":"openai/gpt-6-luna","reply":"그럼 아직 소파에 그대로 있어?","ms":4487,"analyses":1,"generations":1,"searches":0,"fallback":false}
+{"id":"everyday","turn":4,"content":"내일은 퇴근하고 좀 놀고 싶은데","model":"openai/gpt-6-luna","reply":"퇴근하고 맛있는 거 먹으러 가면 딱 기분 전환 되겠다.","ms":3670,"analyses":1,"generations":1,"searches":0,"fallback":false}
+{"id":"listen","turn":1,"content":"오늘 발표하는데 중간에 말이 딱 막히더라","model":"openai/gpt-6-luna","reply":"그다음엔 어떻게 이어 갔어?","ms":4054,"analyses":1,"generations":1,"searches":0,"fallback":false}
+{"id":"listen","turn":2,"content":"다들 조용히 기다리는데 그게 더 민망했어","model":"openai/gpt-6-luna","reply":"아… 그 자리에서 다시 말 잇는 게 쉽진 않았겠다.","ms":3829,"analyses":1,"generations":1,"searches":0,"fallback":false}
+{"id":"listen","turn":3,"content":"지금은 그냥 들어줘","model":"openai/gpt-6-luna","reply":"응, 듣고 있을게.","ms":2536,"analyses":1,"generations":1,"searches":0,"fallback":false}
+{"id":"listen","turn":4,"content":"다음에 또 이러면 뭐라고 하고 다시 시작할까?","model":"openai/gpt-6-luna","reply":"“잠시만요. 제가 말씀드리려던 핵심부터 다시 이어가겠습니다.” 하고, 메모에서 다음 키워드만 확인한 뒤 시작하면 돼.","ms":2907,"analyses":1,"generations":1,"searches":0,"fallback":false}
+{"id":"motive","turn":1,"content":"친구가 단톡에선 말하면서 내 톡만 안 봄","model":"openai/gpt-6-luna","reply":"그건 마음 쓰이겠다.","ms":4891,"analyses":1,"generations":1,"searches":0,"fallback":false}
+{"id":"motive","turn":2,"content":"일부러 그러는 건가 싶어","model":"openai/gpt-6-luna","reply":"그럴 수도 있지만, 단톡에서 말한다는 것만으론 일부러라고 단정하긴 어려워.","ms":3536,"analyses":1,"generations":1,"searches":0,"fallback":false}
+{"id":"motive","turn":3,"content":"아 방금 전화 왔는데 답장 쓴 걸 안 보냈대","model":"openai/gpt-6-luna","reply":"아, 답장을 써놓고 보내는 걸 깜빡한 거였구나. 이유 알아서 다행이다.","ms":3245,"analyses":1,"generations":1,"searches":0,"fallback":false}
+{"id":"motive","turn":4,"content":"혼자 별생각 다 한 게 좀 웃기다","model":"openai/gpt-6-luna","reply":"결말이 너무 싱거워서 더 웃기네.","ms":5350,"analyses":1,"generations":1,"searches":0,"fallback":false}
+{"id":"lead","turn":1,"content":"심심하다","model":"openai/gpt-6-luna","reply":"그럼 하나만 물어볼게. 지금 눈앞에 있는 것 중 제일 쓸데없이 눈에 띄는 게 뭐야?","ms":3002,"analyses":1,"generations":1,"searches":0,"fallback":false}
+{"id":"lead","turn":2,"content":"너가 먼저 아무 얘기나 해봐","model":"openai/gpt-6-luna","reply":"자주 쓰는 물건은 전체가 아니라 꼭 손 닿는 자리만 먼저 닳잖아. 물건에 사람의 동선이 얇게 남는다는 게 은근 재밌어.","ms":4858,"analyses":1,"generations":1,"searches":0,"fallback":false}
+{"id":"lead","turn":3,"content":"그 얘긴 좀 재미없어 다른 얘기 하자","model":"openai/gpt-6-luna","reply":"나는 메뉴판에 사진 없는 식당이 괜히 더 궁금해. 이름만 보고 음식 상상하는 게 재밌거든.","ms":3618,"analyses":1,"generations":1,"searches":0,"fallback":false}
+{"id":"lead","turn":4,"content":"질문은 잠깐 쉬고 너 하고 싶은 얘기 해","model":"openai/gpt-6-luna","reply":"나는 노래에서 베이스가 살짝 방향을 틀어 주는 순간이 좋아. 멜로디는 그대로인데 곡의 표정이 확 달라지잖아.","ms":3176,"analyses":1,"generations":1,"searches":0,"fallback":false}
+{"id":"identity","turn":1,"content":"넌 누구야?","model":"openai/gpt-6-luna","reply":"보리야. 같이 수다 떠는 고양이 친구!","ms":2589,"analyses":1,"generations":1,"searches":0,"fallback":false}
+{"id":"identity","turn":2,"content":"그럼 넌 창가랑 이불 속 중에 어디가 좋아?","model":"openai/gpt-6-luna","reply":"창가가 좋아. 바깥이 한눈에 보이고 볕도 드니까.","ms":2395,"analyses":1,"generations":1,"searches":0,"fallback":false}
+{"id":"identity","turn":3,"content":"진짜 거기서 자본 적 있어?","model":"openai/gpt-6-luna","reply":"직접 자본 적은 없어. 보리 취향으로 고른 거야.","ms":2070,"analyses":1,"generations":1,"searches":0,"fallback":false}
+{"id":"identity","turn":4,"content":"근데 너 이름 뭐였지?","model":"openai/gpt-6-luna","reply":"보리야!","ms":2183,"analyses":1,"generations":1,"searches":0,"fallback":false}
+{"id":"style","turn":1,"content":"오늘부터 존댓말로 해 줘. 내 이름도 부르지 말고","model":"openai/gpt-6-luna","reply":"네, 앞으로 존댓말로 하고 이름은 부르지 않을게요.","ms":2091,"analyses":1,"generations":1,"searches":0,"fallback":false}
+{"id":"style","turn":2,"content":"저 요즘 새벽에 수영 배워요","model":"openai/gpt-6-luna","reply":"수업은 몇 시에 시작해요?","ms":2368,"analyses":1,"generations":1,"searches":0,"fallback":false}
+{"id":"style","turn":3,"content":"이번 주는 한 번도 안 빠졌어요","model":"openai/gpt-6-luna","reply":"이번 주 개근이네요. 새벽에 수영하러 가는 건 이제 좀 익숙해졌어요?","ms":2883,"analyses":1,"generations":1,"searches":0,"fallback":false}
+{"id":"style","turn":4,"content":"이제 반말하자. 이름은 여전히 부르지 마","model":"openai/gpt-6-luna","reply":"응, 이제 반말할게.","ms":1955,"analyses":1,"generations":1,"searches":0,"fallback":false}
+{"id":"recall","turn":1,"content":"이번 주 토요일에 동생이랑 연극 보기로 했어","model":"openai/gpt-6-luna","reply":"무슨 연극 보기로 했어?","ms":2174,"analyses":1,"generations":1,"searches":0,"fallback":false}
+{"id":"recall","turn":2,"content":"아 날짜 잘못 봤다 일요일이야","model":"openai/gpt-6-luna","reply":"아, 일요일이구나. 무슨 연극 보기로 했어?","ms":2468,"analyses":1,"generations":1,"searches":0,"fallback":false}
+{"id":"recall","turn":3,"content":"안녕","model":"openai/gpt-6-luna","reply":"안녕, 하늘. 👋","ms":755,"analyses":0,"generations":1,"searches":0,"fallback":false}
+{"id":"recall","turn":4,"content":"나 동생이랑 연극 언제 본댔지?","model":"openai/gpt-6-luna","reply":"여기선 아직 날짜 얘기 안 했어.","ms":1974,"analyses":1,"generations":1,"searches":0,"fallback":false}
+{"id":"opinion","turn":1,"content":"주말에 혼자 기차 타고 어디 좀 갈까 봐","model":"openai/gpt-6-luna","reply":"어디 가고 싶어?","ms":2228,"analyses":1,"generations":1,"searches":0,"fallback":false}
+{"id":"opinion","turn":2,"content":"사람 많고 일정 빡빡한 건 질색이야","model":"openai/gpt-6-luna","reply":"기차 내려서 한 동네만 천천히 둘러보는 여행이 좋겠네.","ms":4207,"analyses":1,"generations":1,"searches":0,"fallback":false}
+{"id":"opinion","turn":3,"content":"넌 바다랑 숲 중 한 군데만 고르면 어디야?","model":"openai/gpt-6-luna","reply":"숲이야. 나무 사이로 풍경이 조금씩 열리는 게 더 끌려.","ms":2579,"analyses":1,"generations":1,"searches":0,"fallback":false}
+{"id":"opinion","turn":4,"content":"근데 갑자기 김치전 먹고 싶다","model":"openai/gpt-6-luna","reply":"집에 김치전 재료 있어?","ms":3597,"analyses":1,"generations":1,"searches":0,"fallback":false}
