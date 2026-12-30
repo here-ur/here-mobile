@@ -46,3 +46,14 @@ test('짧은 맞장구에는 확인된 말투와 호칭·농담 경계만 이어
   call.accept({learned_preferences:{speech:'raw text'}}, [], call.beginLookup());
   assert.deepEqual(JSON.parse(call.forShortReply()), {context:{learned_preferences:{}}});
 });
+
+test('호칭을 일부만 거절해도 짧은 대답에서 다른 대화 선호가 사라지지 않는다', () => {
+  const call = new CallPreferences();
+  for (const address of ['profile_only', 'omit_profile']) {
+    const learned = {speech:'polite', address, humor:'no_teasing'};
+    call.accept({learned_preferences:{...learned, name:'private'}, chat_summary:'private'}, [], call.beginLookup());
+    assert.deepEqual(JSON.parse(call.forShortReply()), {context:{learned_preferences:learned}});
+  }
+  call.accept({learned_preferences:{address:'unsanitized', speech:'polite'}}, [], call.beginLookup());
+  assert.deepEqual(JSON.parse(call.forShortReply()), {context:{learned_preferences:{}}});
+});
