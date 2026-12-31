@@ -1,9 +1,40 @@
-# Here 모바일
+# Here
 
-Expo SDK 58 / React Native 기반 iOS·Android 공통 대화 앱. iOS부터 실제 대화를 검증한다.
-웹과 서버는 별도 [here-ur/here](https://github.com/here-ur/here) 저장소에 유지한다.
+Here 앱과 서버를 함께 두는 저장소. 기존 웹은 별도 [here-ur/here](https://github.com/here-ur/here) 저장소에 유지한다.
 
-## 현재 구현
+- **앱**: Expo SDK 58 / React Native 기반 iOS·Android 공통 대화 앱. iOS부터 실제 대화를 검증한다.
+- **서버**: Java 21 / Spring Boot, PostgreSQL. 앱은 아직 기존 웹 서버를 부르며, 이 서버로 옮기는 중이다.
+
+## 저장소 구조
+
+```
+├── src/            앱 화면과 기능 (화면 경로는 src/app, 기능은 src/features)
+├── modules/        앱에서 쓰는 네이티브 음성 모듈
+├── tests/          앱 테스트
+├── docs/           앱 구조와 음성 문서
+├── prototypes/     앱에 넣기 전 실험
+├── server/         Spring 서버
+│   ├── docs/       서버 구조·DB·API·배포 문서
+│   ├── scripts/    SQL 파일 검사
+│   └── src/main/resources/
+│       ├── db/migration/   DB 구조를 바꾸는 SQL
+│       └── prompts/        AI 지시문
+└── .github/        PR 검사, 서버 배포, 브랜치 규칙
+```
+
+## 작업 방법
+
+| 고칠 것 | 위치 | 먼저 읽을 문서 |
+| --- | --- | --- |
+| 앱 | `src/` | [AGENTS.md](AGENTS.md) |
+| 서버 | `server/` | [server/AGENTS.md](server/AGENTS.md) |
+| DB 구조 | `server/src/main/resources/db/migration/` | [server/docs/DATABASE.md](server/docs/DATABASE.md) |
+
+- `dev`에서 브랜치를 만들고 `dev`로 PR을 보낸다. 앱과 서버를 같이 고치면 PR 하나에 넣는다.
+- `dev`에 합치면 서버 변경은 개발 서버에 자동으로 배포되고, 새 SQL은 개발 DB에 실행된다.
+- `main`에는 `dev`와 `hotfix/*`만 합친다.
+
+## 앱: 현재 구현
 
 - Libraries.dev Voice 기준으로 교체한 어두운 화면, 로그인·동의 시트, 마이크·종료 조작
 - 홈 하단 `+ / 채팅 / 마이크`, 상단 메뉴·계정, 채팅·음성 전환
@@ -17,9 +48,9 @@ Expo SDK 58 / React Native 기반 iOS·Android 공통 대화 앱. iOS부터 실�
 이 빌드는 음성 통합 테스트용이다. 실제 대화 품질과 앱 전환·잠금 동작 검증이 끝난 제품은 아니다.
 구현 범위와 QA 기록은 [앱 구조와 채팅](docs/app-shell.md), [음성 테스트](docs/voice-test.md)를 참고한다.
 
-## 실행
+## 앱: 실행
 
-Node.js 24, Xcode, CocoaPods를 사용한다. 로컬 경로는 `/Users/cj/Desktop/here/work/here-mobile`이다.
+Node.js 24, Xcode, CocoaPods를 사용한다.
 현재 CocoaPods/Ruby 조합에서 한글 체크아웃 경로는 인코딩 오류가 발생했으므로 영문 경로를 사용한다.
 
 ```sh
@@ -34,7 +65,7 @@ Expo Go에서는 실행할 수 없다. 네이티브 코드가 포함된 개발 �
 JS만 바꿀 때는 `npm start`, 네이티브 코드·의존성·앱 설정을 바꾸면 `npm run ios`로 다시 빌드한다.
 실제 iPhone은 Apple 개발 서명을 설정한 뒤 `npm run ios -- --device`로 설치한다.
 
-## 플랫폼과 라이브러리
+## 앱: 플랫폼과 라이브러리
 
 [Voice](https://libraries.dev/voice)의 공식 React Native 배포판을 사용한 것은 아니다.
 원본 MIT 디자인을 React Native/Skia 공통 렌더러로 이식했다.
@@ -47,7 +78,7 @@ Android foreground service도 포함하지만 실제 기기 QA는 별도다.
 preview/production은 해당 scheme의 정확한 콜백 주소를 별도로 등록한다.
 Android 로컬 실행은 JDK 17과 Android SDK를 설치한 뒤 `npm run android`를 사용한다.
 
-## 환경
+## 앱: 환경
 
 | APP_VARIANT | 앱 이름 | 기본 API | 식별자 접미사 | URL scheme |
 | --- | --- | --- | --- | --- |
@@ -69,7 +100,7 @@ EAS 프로젝트 연결·인증서 발급·TestFlight 업로드·운영 배포�
 SDK 58 템플릿의 실제 Objective-C 클래스 이름에 맞춰 `SceneDelegate`를 앱 설정에 명시했다.
 SDK 업그레이드 시 이 보정이 계속 필요한지 확인한다.
 
-## 검증
+## 앱: 검증
 
 ```sh
 npm run check
@@ -82,3 +113,14 @@ npm test  # 공통 런타임·대화 경쟁·저장 정책
 JS 번들 성공은 네이티브 컴파일·음성 왕복 성공을 뜻하지 않는다.
 [QA 기록](docs/voice-test.md#검증-기록)에서 실제 확인과 미검증 범위를 구분한다.
 전체 목표 설계는 [아키텍처 문서](docs/architecture/README.md)를 참고한다.
+
+## 서버: 실행과 검증
+
+JDK 21이 필요하다. 테스트는 임시 DB를 직접 띄우므로 DB를 따로 설치하지 않아도 된다.
+
+```sh
+cd server
+./gradlew test
+```
+
+로컬 실행에 필요한 설정과 비밀값은 [설정 문서](server/docs/CONFIG.md)를 참고한다.

@@ -1,16 +1,58 @@
-name: Mobile
+# 바뀐 쪽만 검사한다. server/ 밖이 바뀌면 앱, server/가 바뀌면 서버. 이 파일이 바뀌면 둘 다.
+# 안드로이드 빌드는 오래 걸려서 앱 코드나 앱 설정이 바뀔 때만 돈다(문서, 테스트, GitHub 설정만 바뀌면 건너뜀)
+name: CI
 on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
+    branches: [dev, main]
 permissions:
   contents: read
 concurrency:
   group: mobile-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 jobs:
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      app: ${{ steps.files.outputs.app }}
+      native: ${{ steps.files.outputs.native }}
+      server: ${{ steps.files.outputs.server }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      # 체크아웃한 커밋은 합친 결과라서, 첫 번째 부모와 비교하면 이번에 바뀐 파일이 나온다.
+      # --no-renames: 옮긴 파일은 원래 위치도 나와야 한다. quotePath=false: 한글 파일 이름에 따옴표가 붙지 않게
+      - id: files
+        run: |
+          files="$(git -c core.quotePath=false diff --no-renames --name-only HEAD^1 HEAD)"
+          echo "$files"
+          if grep -qvE '^server/' <<< "$files"; then echo "app=true" >> "$GITHUB_OUTPUT"; fi
+          if grep -qvE '^(server|docs|tests|prototypes|\.github)/|\.md$|^(LICENSE|eslint\.config\.js)$' <<< "$files"; then echo "native=true" >> "$GITHUB_OUTPUT"; fi
+          if grep -qE '^(server/|\.github/workflows/ci\.yml$)' <<< "$files"; then echo "server=true" >> "$GITHUB_OUTPUT"; fi
+
+  server:
+    needs: changes
+    if: needs.changes.outputs.server == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - run: ./gradlew --no-daemon test bootJar
+
   mobile:
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -25,6 +67,8 @@ jobs:
       - run: npm run export:ios
       - run: npm run export:android
   android-native:
+    needs: changes
+    if: needs.changes.outputs.native == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
@@ -61,3 +105,23 @@ jobs:
           name: android-build-diagnostics
           path: android/native-*.log
           retention-days: 7
+
+  # 룰셋의 필수 체크. 위 job은 바뀐 쪽만 돌고, 건너뛴 job은 GitHub이 통과로 본다.
+  # changes가 실패해도 나머지가 건너뛰어져 통과로 보이므로, 여기서 결과를 모아 확인한다
+  check:
+    name: check
+    if: always()
+    needs: [changes, server, mobile, android-native]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: 모든 검사가 통과했거나 건너뛰었는지 확인
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          if [ "$CHANGES" != "success" ]; then exit 1; fi
+          for result in $RESULTS; do
+            case "$result" in success|skipped) ;; *) exit 1 ;; esac
+          done
