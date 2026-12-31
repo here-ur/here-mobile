@@ -1,0 +1,139 @@
+# here 백엔드 공통 설정. 비밀값은 여기에 두지 않는다(Docker secrets로 주입, server/CLAUDE.md 참고).
+spring:
+  application:
+    name: here-api
+  config:
+    # 비밀값은 파일로만 받는다(파일 이름 = 설정 이름, 예: spring.datasource.password). 환경변수로 넘기지 않는다.
+    # 배포는 /run/secrets/, 로컬은 HERE_SECRETS_DIR로 다른 폴더를 가리킨다.
+    import: optional:configtree:${HERE_SECRETS_DIR:/run/secrets}/
+  datasource:
+    # Postgres 직접 연결. 계정은 here_api(테이블 읽기·쓰기만, 권한은 마이그레이션 V1). 누구의 데이터인지는 Java가 확인한다.
+    # 트랜잭션 풀러(6543)를 쓰면 URL에 prepareThreshold=0 을 붙인다(풀러는 서버 쪽 prepared statement를 못 씀).
+    url: ${HERE_DB_URL}
+    username: ${HERE_DB_USER:here_api}
+    hikari:
+      maximum-pool-size: 5
+      minimum-idle: 1
+      connection-timeout: 3000
+  jpa:
+    open-in-view: false # 요청 내내 DB 연결을 붙잡지 않게. 트랜잭션은 서비스의 @Transactional에서만 연다
+    hibernate:
+      ddl-auto: none # 스키마는 SQL 마이그레이션으로만 바꾼다. Hibernate가 테이블을 만들거나 고치지 않는다
+    # 켜질 때 DB에 붙어 보지 않는다(DB 장애 때도 서버는 뜨고, 헬스 체크의 readiness로 알린다)
+    database-platform: org.hibernate.dialect.PostgreSQLDialect
+    properties:
+      hibernate.boot.allow_jdbc_metadata_access: false
+  threads:
+    virtual:
+      enabled: true # AI 호출·WebSocket처럼 기다리는 시간이 긴 작업이 많아 가상 스레드를 쓴다
+  mvc:
+    problemdetails:
+      enabled: false # 오류 응답은 지금 API와 같은 {"error": "..."} 형식으로 직접 만든다
+
+server:
+  port: 8080
+  shutdown: graceful
+  tomcat:
+    connection-timeout: 5s # 요청 본문이 오다가 이만큼 멈추면 끊는다(공통 코드가 408로 답한다)
+    keep-alive-timeout: 20s # 따로 적지 않으면 connection-timeout을 따라간다. 지금까지 쓰던 기본값 그대로
+  max-http-request-header-size: 16KB # 토큰 8192자 + 다른 헤더. 넘는 토큰은 앱이 "로그인이 필요해요"로 답한다
+  error:
+    include-stacktrace: never
+    include-message: never
+    include-exception: false
+    include-binding-errors: never
+    whitelabel:
+      enabled: false
+
+here:
+  # 오래된 기록 정리 작업(대화 원문·활동·탈퇴). 자기 DB만 정리한다. 테스트에서는 끈다(build.gradle)
+  cleanup:
+    enabled: ${HERE_CLEANUP_ENABLED:true}
+  memory:
+    # 기억·대화 기록 기능(Next의 MEMORY_ENABLED). 꺼져 있으면 앱은 이 기기 기록만 쓴다(기본 꺼짐)
+    enabled: ${HERE_MEMORY_ENABLED:false}
+  memory-worker:
+    # 대화 요약·기억 정리. 유료 AI(Runyour)를 부르므로 켜는 환경에서만 true(기본 꺼짐)
+    enabled: ${HERE_MEMORY_WORKER_ENABLED:false}
+  ai:
+    # 요약·분석·임베딩용 Runyour 키. 비밀값 파일(here.ai.api-key)로만 받는다
+    api-key: ""
+    base-url: ${HERE_AI_BASE_URL:}
+    summary-model: ${HERE_AI_SUMMARY_MODEL:}
+    chat-model: ${HERE_AI_CHAT_MODEL:}
+  voice-watch:
+    # 음성 감시 스케줄러. 실제 OpenAI에 붙으므로 켜는 환경에서만 true(기본 꺼짐)
+    enabled: ${HERE_VOICE_WATCH_ENABLED:false}
+    # 이 서버에서 동시에 도는 감시자 최대 수(메모리 보호, 감시자 하나는 넉넉히 200KB)
+    max-watchers: 200
+  openai:
+    # 음성 통화용 OpenAI 키. 비밀값 파일(here.openai.api-key)로만 받는다
+    api-key: ""
+    # 통화를 만드는 주소(테스트에서만 바꾼다)
+    base-url: https://api.openai.com/v1
+    live-model: gpt-live-1
+    live-voice: noeul
+  auth:
+    # 로그인 토큰 발급자. 지금은 Supabase Auth(https://<프로젝트>.supabase.co/auth/v1), 로그인을 옮기면 Spring 주소로 바꾼다.
+    issuer: ${HERE_AUTH_ISSUER}
+    jwk-set-uri: ${HERE_AUTH_ISSUER}/.well-known/jwks.json
+    audience: authenticated
+    # access token 서명 키(P-256 JWK). 비밀값 파일(here.auth.signing-key)로만 받는다.
+    # 넣는 순간 Supabase 토큰은 받지 않고 우리가 발급한 토큰만 받는다(로그인 전환 때 넣음)
+    signing-key: ""
+  login:
+    # 카카오·구글 로그인. 켜려면 아래 값과 auth.signing-key, web.allowed-origins가 모두 있어야 한다(없으면 서버가 뜨지 않음)
+    enabled: ${HERE_LOGIN_ENABLED:false}
+    # 이 서버의 바깥 주소. 콜백 주소는 {여기}/api/auth/callback/kakao, /google
+    api-origin: ${HERE_API_ORIGIN:}
+    kakao:
+      # 카카오 회원번호는 앱마다 달라서 지금 쓰는 앱을 계속 써야 기존 회원이 이어진다
+      client-id: ${HERE_KAKAO_CLIENT_ID:}
+      client-secret: "" # 비밀값 파일(here.login.kakao.client-secret)
+      issuer: https://kauth.kakao.com
+      authorization-uri: https://kauth.kakao.com/oauth/authorize
+      token-uri: https://kauth.kakao.com/oauth/token
+      jwk-set-uri: https://kauth.kakao.com/.well-known/jwks.json
+    google:
+      client-id: ${HERE_GOOGLE_CLIENT_ID:}
+      client-secret: "" # 비밀값 파일(here.login.google.client-secret)
+      issuer: https://accounts.google.com
+      authorization-uri: https://accounts.google.com/o/oauth2/v2/auth
+      token-uri: https://oauth2.googleapis.com/token
+      jwk-set-uri: https://www.googleapis.com/oauth2/v3/certs
+  web:
+    # 이 서버를 직접 부를 수 있는 화면 주소. 쉼표로 여러 개(예: https://here-ur.com). 비면 막는다.
+    # 로그인을 마치면 첫 번째 주소로 돌아간다
+    allowed-origins: ${HERE_WEB_ORIGINS:}
+
+logging:
+  pattern:
+    # 로그 시각은 한국 시간으로(날짜 파일 이름과 맞춤). 파일 보관은 logback-spring.xml
+    dateformat: "yyyy-MM-dd'T'HH:mm:ss.SSSXXX,Asia/Seoul"
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health # 헬스 체크만 연다
+  endpoint:
+    health:
+      show-details: never
+      probes:
+        enabled: true
+
+---
+spring:
+  config:
+    activate:
+      on-profile: dev
+server:
+  port: 8082
+
+---
+spring:
+  config:
+    activate:
+      on-profile: prod
+server:
+  port: 8081
