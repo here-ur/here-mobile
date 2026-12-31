@@ -1,4 +1,5 @@
-# 바뀐 쪽만 검사한다. server/ 밖이 바뀌면 앱, server/가 바뀌면 서버. 이 파일이 바뀌면 둘 다
+# 바뀐 쪽만 검사한다. server/ 밖이 바뀌면 앱, server/가 바뀌면 서버. 이 파일이 바뀌면 둘 다.
+# 안드로이드 빌드는 오래 걸려서 앱 코드나 앱 설정이 바뀔 때만 돈다(문서, 테스트, GitHub 설정만 바뀌면 건너뜀)
 name: CI
 on:
   push:
@@ -16,6 +17,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       app: ${{ steps.files.outputs.app }}
+      native: ${{ steps.files.outputs.native }}
       server: ${{ steps.files.outputs.server }}
     steps:
       - uses: actions/checkout@v4
@@ -28,6 +30,7 @@ jobs:
           files="$(git -c core.quotePath=false diff --no-renames --name-only HEAD^1 HEAD)"
           echo "$files"
           if grep -qvE '^server/' <<< "$files"; then echo "app=true" >> "$GITHUB_OUTPUT"; fi
+          if grep -qvE '^(server|docs|tests|prototypes|\.github)/|\.md$|^(LICENSE|eslint\.config\.js)$' <<< "$files"; then echo "native=true" >> "$GITHUB_OUTPUT"; fi
           if grep -qE '^(server/|\.github/workflows/ci\.yml$)' <<< "$files"; then echo "server=true" >> "$GITHUB_OUTPUT"; fi
 
   server:
@@ -65,7 +68,7 @@ jobs:
       - run: npm run export:android
   android-native:
     needs: changes
-    if: needs.changes.outputs.app == 'true'
+    if: needs.changes.outputs.native == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
