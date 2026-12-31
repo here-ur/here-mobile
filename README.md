@@ -46,6 +46,7 @@ Android foreground service도 포함하지만 실제 기기 QA는 별도다.
 카카오 로그인에는 개발 Supabase Redirect URLs에 `here-dev://auth/callback`을 등록한다.
 preview/production은 해당 scheme의 정확한 콜백 주소를 별도로 등록한다.
 Android 로컬 실행은 JDK 17과 Android SDK를 설치한 뒤 `npm run android`를 사용한다.
+`server/`를 고칠 때는 JDK 21이 필요하다. 테스트는 `cd server && ./gradlew test`로 돌린다.
 
 ## 환경
 

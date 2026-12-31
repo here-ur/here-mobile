@@ -28,6 +28,7 @@ jobs:
   # 비교 기준은 마지막으로 배포에 성공한 커밋이다. 직전 커밋과 비교하면, 막힌 SQL이 다음 푸시 때 그냥 지나간다
   migrations:
     name: migrations
+    if: github.ref == 'refs/heads/dev'   # 다른 브랜치에서 직접 실행해도 배포되지 않게
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -45,18 +46,20 @@ jobs:
         run: |
           base="$(gh run list --workflow deploy-server.yml --branch dev --status success --limit 1 --json headSha --jq '.[].headSha')"
           echo "BASE=$base" >> "$GITHUB_ENV"
-      - name: 그 뒤에 합친 PR에 db-확인 라벨이 있는지 보기
+      - name: 그 뒤에 합친 PR에 db-확인, db-수정 라벨이 있는지 보기
         if: env.BASE != ''
         run: |
           for commit in $(git rev-list --first-parent "$BASE..HEAD"); do
             labels="$(gh api "repos/$GITHUB_REPOSITORY/commits/$commit/pulls" --jq '.[].labels[].name')"
             if grep -qx 'db-확인' <<< "$labels"; then echo "ALLOW_RISKY=true" >> "$GITHUB_ENV"; fi
+            if grep -qx 'db-수정' <<< "$labels"; then echo "ALLOW_EDIT=true" >> "$GITHUB_ENV"; fi
           done
       - name: SQL 파일 확인
-        run: node server/scripts/check-migrations.mjs ${BASE:+"--base=$BASE"} ${ALLOW_RISKY:+--allow-risky}
+        run: node server/scripts/check-migrations.mjs ${BASE:+"--base=$BASE"} ${ALLOW_RISKY:+--allow-risky} ${ALLOW_EDIT:+--allow-edit}
 
   test:
     name: test
+    if: github.ref == 'refs/heads/dev'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -81,6 +84,7 @@ jobs:
 
   image:
     name: image
+    if: github.ref == 'refs/heads/dev'
     needs: [migrations, test]
     runs-on: ubuntu-latest
     timeout-minutes: 20

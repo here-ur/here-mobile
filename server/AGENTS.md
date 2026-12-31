@@ -1,6 +1,6 @@
 # here 백엔드 (Spring)
 
-앱(이 저장소 루트)과 기존 웹(`here-ur/here`)이 부르는 Spring Boot 서버다. `here`의 Next API(`src/app/api`)를 옮겨 온 것이라 문서와 주석의 "Next"는 그 코드를 가리킨다. `dev`에 합치면 맥 미니의 개발 서버에 자동으로 배포된다.
+앱(이 저장소 루트)이 쓸 Spring Boot 서버다. **앱은 아직 기존 웹 서버(`here-dev.vercel.app`)를 부르므로, 여기를 고쳐도 지금 앱에는 보이지 않는다.** `here`의 Next API(`src/app/api`)를 옮겨 온 것이라 문서와 주석의 "Next"는 그 코드를 가리킨다. `dev`에 합치면 개발 서버에 자동으로 배포된다.
 
 ## 작업 전에 읽을 문서
 
@@ -9,8 +9,9 @@
 | 어디에 무엇을 만들지 (폴더, 계층, 로직 위치) | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
 | 엔티티·값 객체 만들기 | [docs/ENTITY.md](docs/ENTITY.md) |
 | DB 조회·권한, **DB 구조 바꾸기** | [docs/DATABASE.md](docs/DATABASE.md) |
-| API 옮기기, 로그인, 실패 응답, 로그 | [docs/API.md](docs/API.md) |
+| API 추가·수정, 로그인, 실패 응답, 로그 | [docs/API.md](docs/API.md) |
 | 테스트 | [docs/TESTING.md](docs/TESTING.md) |
+| 호야 성격·말투 등 AI 지시문 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)의 "AI 지시문" |
 | 설정·비밀값·배포 | [docs/CONFIG.md](docs/CONFIG.md) |
 
 ## 꼭 지킬 것

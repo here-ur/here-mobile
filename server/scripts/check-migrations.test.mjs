@@ -136,3 +136,46 @@ for (const sql of [
     assert.deepEqual(riskyReasons(sql), []);
   });
 }
+
+for (const sql of [
+  "comment on table t1 is $$don't$$; drop table t1; select 'x';",
+  "select E'it\\'s'; drop table t1; select 'x';",
+  "do $$ begin execute 'drop table t1'; end $$;",
+  "do $$ begin drop table t1; end $$;",
+  "alter table members add column nickname text not null;",
+  "alter table members add price numeric(10, 2) not null;",
+]) {
+  test(`가려진 위험한 SQL도 찾는다: ${sql}`, () => {
+    assert.equal(riskyReasons(sql).length, 1);
+  });
+}
+
+for (const sql of [
+  "alter table members add column nickname text not null default '';",
+  "alter table members add column nickname text;",
+  "alter table members add constraint name_exists check (nickname is not null);",
+  "alter table members add column memo text, alter column nickname set not null;",
+  "grant execute on function auth.uid() to here_api;",
+  "create trigger touch before update on members for each row execute function touch();",
+  "comment on table t1 is 'don''t drop table t1';",
+  "grant execute\n  on function auth.uid() to here_api;",
+  "alter table members drop  constraint name_exists;",
+]) {
+  test(`안전한 SQL은 막지 않는다: ${sql}`, () => {
+    assert.deepEqual(riskyReasons(sql), []);
+  });
+}
+
+test("db-수정 라벨이 있으면 이미 합쳐진 파일을 고칠 수 있다", () => {
+  const after = files(FIRST, SECOND).set(SECOND, "select 1;");
+  assert.deepEqual(check(after, { allowEdit: true }), []);
+});
+
+test("db-수정 라벨이 있어도 이미 합쳐진 파일을 지우면 막는다", () => {
+  assertBlocked(check(files(FIRST), { allowEdit: true }), /지우거나 이름을 바꿨어요/);
+});
+
+test("db-수정 라벨만으로는 위험한 SQL이 통과하지 않는다", () => {
+  const after = files(FIRST, SECOND).set(SECOND, "drop table members;");
+  assertBlocked(check(after, { allowEdit: true }), /db-확인/);
+});

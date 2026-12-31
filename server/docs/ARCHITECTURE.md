@@ -29,7 +29,7 @@ src/main/java/ur/here/
     scheduling/         타이머: SerialScheduler(포트), ExecutorSerialSchedulerFactory(구현)
 ```
 
-AI 지시문(요약·정리 등 백엔드용)은 코드 문자열이 아니라 `src/main/resources/prompts/*.md` 파일에 둔다. `PromptText.load`가 마크다운처럼 읽는다(줄바꿈 한 번은 이어 쓰기, 빈 줄은 문단 나눔). 지시문마다 버전 상수를 두고, 파일을 고치면 버전을 올리라고 테스트가 알려 준다(예: `ConversationSummaryWorkerTest`). 호야 캐릭터 대화 지시문의 원본은 `resources/prompts/companion/`이다. 기존 웹은 `here` 저장소의 `prompts/`를 따로 쓰며 서로 맞추지 않는다.
+AI 지시문(요약·정리 등 백엔드용)은 코드 문자열이 아니라 `src/main/resources/prompts/*.md` 파일에 둔다. `PromptText.load`가 마크다운처럼 읽는다(줄바꿈 한 번은 이어 쓰기, 빈 줄은 문단 나눔). 지시문마다 버전 상수를 두고, 파일을 고치면 버전을 올리라고 테스트가 알려 준다(예: `ConversationSummaryWorkerTest`). 호야 캐릭터 대화 지시문의 원본은 `resources/prompts/companion/`이다. `##` 제목과 `{{…}}` 자리는 `CompanionPrompts.java`가 이름으로 찾으므로 그대로 두고, 바꿔야 하면 그 파일도 함께 고친다. 기존 웹은 `here` 저장소의 `prompts/`를 따로 쓰며 서로 맞추지 않는다. 앱이 이 서버로 옮겨 오기 전까지 실제 대화에는 `here` 쪽이 쓰인다.
 
 ### 역할 폴더 (지금은 `chat`만)
 

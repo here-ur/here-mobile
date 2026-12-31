@@ -21,10 +21,11 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 2
-      # 체크아웃한 커밋은 합친 결과라서, 첫 번째 부모와 비교하면 이번에 바뀐 파일이 나온다
+      # 체크아웃한 커밋은 합친 결과라서, 첫 번째 부모와 비교하면 이번에 바뀐 파일이 나온다.
+      # --no-renames: 옮긴 파일은 원래 위치도 나와야 한다. quotePath=false: 한글 파일 이름에 따옴표가 붙지 않게
       - id: files
         run: |
-          files="$(git diff --name-only HEAD^1 HEAD)"
+          files="$(git -c core.quotePath=false diff --no-renames --name-only HEAD^1 HEAD)"
           echo "$files"
           if grep -qvE '^server/' <<< "$files"; then echo "app=true" >> "$GITHUB_OUTPUT"; fi
           if grep -qE '^(server/|\.github/workflows/ci\.yml$)' <<< "$files"; then echo "server=true" >> "$GITHUB_OUTPUT"; fi
@@ -101,3 +102,23 @@ jobs:
           name: android-build-diagnostics
           path: android/native-*.log
           retention-days: 7
+
+  # 룰셋의 필수 체크. 위 job은 바뀐 쪽만 돌고, 건너뛴 job은 GitHub이 통과로 본다.
+  # changes가 실패해도 나머지가 건너뛰어져 통과로 보이므로, 여기서 결과를 모아 확인한다
+  check:
+    name: check
+    if: always()
+    needs: [changes, server, mobile, android-native]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: 모든 검사가 통과했거나 건너뛰었는지 확인
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          if [ "$CHANGES" != "success" ]; then exit 1; fi
+          for result in $RESULTS; do
+            case "$result" in success|skipped) ;; *) exit 1 ;; esac
+          done
