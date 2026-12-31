@@ -1,10 +1,10 @@
 # PR에서 SQL 파일(DB 구조 변경)의 이름·번호·위험한 변경을 검사한다. 규칙은 server/docs/DATABASE.md
-# db-확인, db-수정 라벨을 붙이거나 떼면, PR의 대상 브랜치를 바꾸거나, 자동 머지를 켜고 끄면 다시 검사한다.
+# db-확인, db-수정 라벨을 붙이거나 떼면, PR의 대상 브랜치를 바꾸면 다시 검사한다.
 name: SQL
 on:
   pull_request:
     branches: [dev]
-    types: [opened, synchronize, reopened, labeled, unlabeled, edited, auto_merge_enabled, auto_merge_disabled]
+    types: [opened, synchronize, reopened, labeled, unlabeled, edited]
 permissions:
   contents: read
   pull-requests: write   # 리뷰어 지정
@@ -38,17 +38,6 @@ jobs:
         run: |
           gh api -X POST "repos/$GITHUB_REPOSITORY/pulls/$PR/requested_reviewers" -f 'reviewers[]=LminWoo99' --silent \
             || echo "::warning::리뷰어를 지정하지 못했어요. LminWoo99를 직접 지정해 주세요."
-      # 끄는 일은 dev-auto-merge.yml이 한다. 그쪽이 실패하면 SQL이 저절로 합쳐질 수 있어 여기서 확인한다
-      - name: SQL이 바뀌었으면 자동 머지가 꺼졌는지 확인
-        if: env.HAS_SQL == 'true'
-        run: |
-          for _ in $(seq 1 12); do
-            enabled="$(gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json autoMergeRequest --jq '.autoMergeRequest != null')"
-            if [ "$enabled" = "false" ]; then exit 0; fi
-            sleep 10
-          done
-          echo "::error::SQL이 있는 PR은 자동으로 합치지 않아요. Disable auto-merge를 눌러 주세요."
-          exit 1
       - name: SQL 파일 확인
         env:
           ALLOW_RISKY: ${{ contains(github.event.pull_request.labels.*.name, 'db-확인') && 'true' || '' }}

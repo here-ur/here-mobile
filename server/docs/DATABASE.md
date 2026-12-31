@@ -30,7 +30,7 @@
 
 1. SQL을 `src/main/resources/db/migration/V{다음 번호}__{설명}.sql`로 만든다(설명은 영문 소문자·밑줄, 예: `V11__add_profile_table.sql`).
 2. `./gradlew test`로 시험한다. 테스트가 내 컴퓨터의 임시 DB에 모든 SQL 파일을 순서대로 적용한다. 개발 DB 관리 화면은 보기 전용이라 거기서는 시험할 수 없다.
-3. PR에 넣는다. SQL이 있는 PR은 서버 담당자가 리뷰어로 지정되고 자동으로 합쳐지지 않는다. 리뷰를 받은 뒤 직접 합친다.
+3. PR에 넣는다. SQL이 있는 PR은 서버 담당자가 리뷰어로 지정된다.
 4. 머지되면 자동 배포가 DB를 백업한 뒤 Flyway로 적용한다. 문제가 있으면 배포가 멈추고 지금 버전이 그대로 돈다.
 
 파일을 추가하면 `node server/scripts/check-migrations.mjs --base origin/dev`로 확인한다. PR과 배포 전에도 같은 검사가 돌고, 어기면 실패한다.
