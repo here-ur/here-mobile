@@ -51,7 +51,7 @@ export class CallPreferences {
     if (!value || typeof value !== 'object' || Array.isArray(value)) return;
     const {support, suggestions, speech, address, humor} = value as Event;
     if (speech !== undefined && speech !== 'polite' && speech !== 'casual') return;
-    if (address !== undefined && address !== 'omit') return;
+    if (address !== undefined && address !== 'omit' && address !== 'profile_only' && address !== 'omit_profile') return;
     if (humor !== undefined && humor !== 'off' && humor !== 'no_teasing') return;
     if (support !== undefined && support !== 'listen_first' && support !== 'advice_welcome') return;
     if (suggestions !== undefined && suggestions !== 'welcome' && suggestions !== 'on_request') return;
