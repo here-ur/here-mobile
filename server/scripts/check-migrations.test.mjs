@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { findProblems, riskyReasons } from "./check-migrations.mjs";
+import { findProblems } from "./check-migrations.mjs";
 
 const FIRST = "V1__create_members.sql";
 const SECOND = "V2__add_name.sql";
@@ -79,103 +79,41 @@ test("다른 PR이 다른 번호를 쓰면 통과한다", () => {
   assert.deepEqual(check(files(FIRST, SECOND, THIRD), { others }), []);
 });
 
-test("위험한 SQL은 막고 라벨을 안내한다", () => {
-  const after = files(FIRST, SECOND).set(THIRD, "drop table members;");
-  assertBlocked(check(after), /db-확인 라벨/);
-});
-
-test("db-확인 라벨이 있으면 위험한 SQL도 통과한다", () => {
-  const after = files(FIRST, SECOND).set(THIRD, "drop table members;");
-  assert.deepEqual(check(after, { allowRisky: true }), []);
-});
-
-test("db-확인 라벨이 있어도 번호가 틀리면 막는다", () => {
-  assertBlocked(check(files(FIRST, SECOND, "V5__add.sql"), { allowRisky: true }), /건너뛰었어요/);
-});
-
 for (const sql of [
-  "drop table members",
-  "DROP TABLE IF EXISTS members",
-  "alter table members drop column name",
-  "alter table members drop name",
-  "alter table members add age int, drop column name",
-  "alter table members rename to users",
-  "alter table members rename column name to nickname",
-  "alter table members alter column age type bigint",
-  "alter table members alter age set data type bigint",
-  "truncate members",
-  "delete from members",
-  "update members set name = null",
-  "update public.members m set name = 'where'",
-  "drop function add_member() cascade",
-  "do $$ begin drop table members; end $$",
-  "select 1; -- where\ndelete from members -- where id = 1",
-]) {
-  test(`위험한 SQL로 본다: ${sql.replaceAll("\n", " ")}`, () => {
-    assert.equal(riskyReasons(sql).length, 1);
-  });
-}
-
-for (const sql of [
-  "create table booking (member_id uuid references members on delete cascade on update cascade)",
-  "alter table members add column age int",
-  "alter table members alter column name drop not null",
-  "alter table members alter column name drop default",
-  "alter table members drop constraint members_name_check",
-  "alter table members add column type text",
-  "drop index members_name_idx",
-  "delete from members where id = 1",
-  "update members set name = null where id = 1",
-  "insert into members (id) values (1) on conflict (id) do update set name = excluded.name",
-  "select * from members for update",
-  "-- drop table members\nselect 1",
-  "/* truncate members */ select 1",
-  "comment on table members is 'drop table; truncate'",
-]) {
-  test(`안전한 SQL로 본다: ${sql.replaceAll("\n", " ")}`, () => {
-    assert.deepEqual(riskyReasons(sql), []);
-  });
-}
-
-for (const sql of [
-  "comment on table t1 is $$don't$$; drop table t1; select 'x';",
-  "select E'it\\'s'; drop table t1; select 'x';",
-  "do $$ begin execute 'drop table t1'; end $$;",
-  "do $$ begin drop table t1; end $$;",
   "alter table members add column nickname text not null;",
   "alter table members add price numeric(10, 2) not null;",
 ]) {
-  test(`가려진 위험한 SQL도 찾는다: ${sql}`, () => {
-    assert.equal(riskyReasons(sql).length, 1);
+  test(`default 없이 필수 컬럼을 더하면 막는다: ${sql}`, () => {
+    assertBlocked(check(files(FIRST, SECOND).set(THIRD, sql)), /default를 넣거나/);
   });
 }
 
 for (const sql of [
+  "drop table members;",
+  "alter table members drop column name;",
   "alter table members add column nickname text not null default '';",
   "alter table members add column nickname text;",
   "alter table members add constraint name_exists check (nickname is not null);",
   "alter table members add column memo text, alter column nickname set not null;",
-  "grant execute on function auth.uid() to here_api;",
-  "create trigger touch before update on members for each row execute function touch();",
-  "comment on table t1 is 'don''t drop table t1';",
-  "grant execute\n  on function auth.uid() to here_api;",
-  "alter table members drop  constraint name_exists;",
+  "-- alter table members add column nickname text not null;\nselect 1;",
+  "comment on table members is 'alter table members add age int not null';",
 ]) {
-  test(`안전한 SQL은 막지 않는다: ${sql}`, () => {
-    assert.deepEqual(riskyReasons(sql), []);
+  test(`막지 않는다: ${sql.replaceAll("\n", " ")}`, () => {
+    assert.deepEqual(check(files(FIRST, SECOND).set(THIRD, sql)), []);
   });
 }
 
-test("db-수정 라벨이 있으면 이미 합쳐진 파일을 고칠 수 있다", () => {
-  const after = files(FIRST, SECOND).set(SECOND, "select 1;");
-  assert.deepEqual(check(after, { allowEdit: true }), []);
+test("$$본문$$ 안에서 default 없이 필수 컬럼을 더해도 막는다", () => {
+  const sql = "do $$ begin alter table members add age int not null; end $$;";
+  assertBlocked(check(files(FIRST, SECOND).set(THIRD, sql)), /default를 넣거나/);
 });
 
-test("db-수정 라벨이 있어도 이미 합쳐진 파일을 지우면 막는다", () => {
-  assertBlocked(check(files(FIRST), { allowEdit: true }), /지우거나 이름을 바꿨어요/);
+test("배포에서 실패한 파일은 첫 줄에 이유를 적으면 고칠 수 있다", () => {
+  const after = files(FIRST, SECOND).set(SECOND, "-- 배포 실패 수정: default 추가\nselect 1;");
+  assert.deepEqual(check(after), []);
 });
 
-test("db-수정 라벨만으로는 위험한 SQL이 통과하지 않는다", () => {
-  const after = files(FIRST, SECOND).set(SECOND, "drop table members;");
-  assertBlocked(check(after, { allowEdit: true }), /db-확인/);
+test("이유를 비워 두면 이미 합쳐진 파일을 고칠 수 없다", () => {
+  const after = files(FIRST, SECOND).set(SECOND, "-- 배포 실패 수정:\nselect 1;");
+  assertBlocked(check(after), /이미 합쳐진 SQL 파일을 고쳤어요/);
 });
