@@ -36,7 +36,6 @@ jobs:
     permissions:
       contents: read
       actions: read
-      pull-requests: read
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
@@ -48,16 +47,8 @@ jobs:
         run: |
           base="$(gh run list --workflow deploy-server.yml --branch "$GITHUB_REF_NAME" --status success --limit 1 --json headSha --jq '.[].headSha')"
           echo "BASE=$base" >> "$GITHUB_ENV"
-      - name: 그 뒤에 합친 PR에 db-확인, db-수정 라벨이 있는지 보기
-        if: env.BASE != ''
-        run: |
-          for commit in $(git rev-list --first-parent "$BASE..HEAD"); do
-            labels="$(gh api "repos/$GITHUB_REPOSITORY/commits/$commit/pulls" --jq '.[].labels[].name')"
-            if grep -qx 'db-확인' <<< "$labels"; then echo "ALLOW_RISKY=true" >> "$GITHUB_ENV"; fi
-            if grep -qx 'db-수정' <<< "$labels"; then echo "ALLOW_EDIT=true" >> "$GITHUB_ENV"; fi
-          done
       - name: SQL 파일 확인
-        run: node server/scripts/check-migrations.mjs ${BASE:+"--base=$BASE"} ${ALLOW_RISKY:+--allow-risky} ${ALLOW_EDIT:+--allow-edit}
+        run: node server/scripts/check-migrations.mjs ${BASE:+"--base=$BASE"}
 
   test:
     name: test

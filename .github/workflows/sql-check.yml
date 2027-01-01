@@ -1,10 +1,10 @@
-# PR에서 SQL 파일(DB 구조 변경)의 이름·번호·위험한 변경을 검사한다. 규칙은 server/docs/DATABASE.md
-# db-확인, db-수정 라벨을 붙이거나 떼면, PR의 대상 브랜치를 바꾸면 다시 검사한다.
+# PR의 SQL 파일(DB 구조 변경)에 배포가 실패할 실수가 있는지 검사한다. 규칙은 server/docs/DATABASE.md
+# PR의 대상 브랜치를 바꾸면 다시 검사한다.
 name: SQL
 on:
   pull_request:
     branches: [dev]
-    types: [opened, synchronize, reopened, labeled, unlabeled, edited]
+    types: [opened, synchronize, reopened, edited]
 permissions:
   contents: read
   pull-requests: write   # 리뷰어 지정
@@ -39,7 +39,4 @@ jobs:
           gh api -X POST "repos/$GITHUB_REPOSITORY/pulls/$PR/requested_reviewers" -f 'reviewers[]=LminWoo99' --silent \
             || echo "::warning::리뷰어를 지정하지 못했어요. LminWoo99를 직접 지정해 주세요."
       - name: SQL 파일 확인
-        env:
-          ALLOW_RISKY: ${{ contains(github.event.pull_request.labels.*.name, 'db-확인') && 'true' || '' }}
-          ALLOW_EDIT: ${{ contains(github.event.pull_request.labels.*.name, 'db-수정') && 'true' || '' }}
-        run: node server/scripts/check-migrations.mjs --base=HEAD^1 --others="$RUNNER_TEMP/others.txt" ${ALLOW_RISKY:+--allow-risky} ${ALLOW_EDIT:+--allow-edit}
+        run: node server/scripts/check-migrations.mjs --base=HEAD^1 --others="$RUNNER_TEMP/others.txt"
